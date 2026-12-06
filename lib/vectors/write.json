@@ -1,0 +1,2168 @@
+{
+ "_note": "SYNTHETIC shared write vectors. Run against apps-script/Code.gs (Node vm) and lib/planner.ts; both must agree.",
+ "base": {
+  "2": {
+   "v": [
+    "2026-10-01",
+    "Test A",
+    "Dinner",
+    "",
+    600,
+    0,
+    600,
+    5,
+    1800,
+    "Vishu",
+    "pending"
+   ],
+   "f": {
+    "B": false,
+    "F": false,
+    "G": false,
+    "K": false
+   }
+  },
+  "3": {
+   "v": [
+    "2026-10-02",
+    "Test B",
+    "Cab",
+    "I Owe ",
+    "1,000",
+    400,
+    600,
+    "",
+    2000,
+    "Test B",
+    "partially paid"
+   ],
+   "f": {
+    "B": false,
+    "F": false,
+    "G": false,
+    "K": false
+   }
+  },
+  "4": {
+   "v": [
+    "2026-10-03",
+    "",
+    "Groceries",
+    "",
+    250.5,
+    0,
+    250.5,
+    "",
+    "",
+    "Vishu",
+    "pending"
+   ],
+   "f": {
+    "B": false,
+    "F": false,
+    "G": false,
+    "K": false
+   }
+  },
+  "5": {
+   "v": [
+    "2026-10-04",
+    "Test C",
+    "Movie",
+    "",
+    300,
+    100,
+    200,
+    "",
+    900,
+    "Vishu",
+    "Partially Paid"
+   ],
+   "f": {
+    "B": false,
+    "F": false,
+    "G": true,
+    "K": false
+   }
+  },
+  "6": {
+   "v": [
+    "2026-10-05",
+    "Test D",
+    "Snacks",
+    "",
+    100.05,
+    0,
+    100.05,
+    "",
+    "",
+    "Vishu",
+    "pending"
+   ],
+   "f": {
+    "B": false,
+    "F": false,
+    "G": false,
+    "K": false
+   }
+  },
+  "7": {
+   "v": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "f": {
+    "B": false,
+    "F": false,
+    "G": false,
+    "K": false
+   }
+  },
+  "8": {
+   "v": [
+    "2026-10-06",
+    "Test E",
+    "Lunch",
+    "",
+    500,
+    0,
+    500,
+    "",
+    "",
+    "Vishu",
+    "pending"
+   ],
+   "f": {
+    "B": true,
+    "F": false,
+    "G": false,
+    "K": false
+   }
+  },
+  "9": {
+   "v": [
+    "2026-10-07",
+    "Test F",
+    "Tea",
+    "",
+    50,
+    0,
+    50,
+    "",
+    "",
+    "Vishu",
+    "pending"
+   ],
+   "f": {
+    "B": false,
+    "F": false,
+    "G": false,
+    "K": true
+   }
+  }
+ },
+ "vectors": [
+  {
+   "name": "set_name valid on owed-to-me row",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "  Test   Z "
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      2,
+      "B",
+      "Test Z",
+      "Test Z"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 2,
+      "direction": "owed_to_me",
+      "mirror": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "set_name on an 'i owe' row",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "Test Y"
+    }
+   },
+   "rows": [
+    3
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      3,
+      "B",
+      "Test Y",
+      "Test Y"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 3,
+      "direction": "i_owe",
+      "mirror": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "set_name blank rejected",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "   "
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "name_blank"
+   }
+  },
+  {
+   "name": "set_name 61 chars rejected",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "name_too_long"
+   }
+  },
+  {
+   "name": "set_name 60 multibyte chars allowed",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      2,
+      "B",
+      "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 2,
+      "direction": "owed_to_me",
+      "mirror": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "formula-leading name escaped",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "=HYPERLINK(1)"
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      2,
+      "B",
+      "=HYPERLINK(1)",
+      "'=HYPERLINK(1)"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 2,
+      "direction": "owed_to_me",
+      "mirror": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "plus/minus/at leading escaped",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "@home"
+    }
+   },
+   "rows": [
+    3
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      3,
+      "B",
+      "@home",
+      "'@home"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 3,
+      "direction": "i_owe",
+      "mirror": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "control chars rejected",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "Bad\u0007Name"
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "name_control_chars"
+   }
+  },
+  {
+   "name": "non-text name rejected",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": 42
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "name_not_text"
+   }
+  },
+  {
+   "name": "same name is a no-op",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "Test A"
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "no_change"
+   }
+  },
+  {
+   "name": "unnamed rows of an event: only changed rows planned",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "Test A"
+    }
+   },
+   "rows": [
+    2,
+    4
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      4,
+      "B",
+      "Test A",
+      "Test A"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 2,
+      "direction": "owed_to_me",
+      "mirror": false
+     },
+     {
+      "row": 4,
+      "direction": "owed_to_me",
+      "mirror": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "formula B never written",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "Test Q"
+    }
+   },
+   "rows": [
+    8
+   ],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "formula_cell"
+   }
+  },
+  {
+   "name": "merge renames every listed row, J untouched",
+   "req": {
+    "action": "merge_names",
+    "payload": {
+     "name": "Test Canon"
+    }
+   },
+   "rows": [
+    2,
+    5,
+    6
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      2,
+      "B",
+      "Test Canon",
+      "Test Canon"
+     ],
+     [
+      5,
+      "B",
+      "Test Canon",
+      "Test Canon"
+     ],
+     [
+      6,
+      "B",
+      "Test Canon",
+      "Test Canon"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 2,
+      "direction": "owed_to_me",
+      "mirror": false
+     },
+     {
+      "row": 5,
+      "direction": "owed_to_me",
+      "mirror": false
+     },
+     {
+      "row": 6,
+      "direction": "owed_to_me",
+      "mirror": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "merge needs named rows",
+   "req": {
+    "action": "merge_names",
+    "payload": {
+     "name": "Test Canon"
+    }
+   },
+   "rows": [
+    2,
+    4
+   ],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "merge_needs_named_rows"
+   }
+  },
+  {
+   "name": "merge is all-or-nothing on one stale row",
+   "req": {
+    "action": "merge_names",
+    "payload": {
+     "name": "Test Canon"
+    }
+   },
+   "rows": [
+    2,
+    5
+   ],
+   "expect": {
+    "ok": false,
+    "code": 409,
+    "error": "conflict",
+    "conflictRows": [
+     5
+    ]
+   },
+   "stale": {
+    "5": {
+     "B": "Someone else"
+    }
+   }
+  },
+  {
+   "name": "merge caps at 50 rows",
+   "req": {
+    "action": "merge_names",
+    "payload": {
+     "name": "Test Canon"
+    }
+   },
+   "rows": [],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "too_many_rows"
+   },
+   "manyRows": 51
+  },
+  {
+   "name": "mark paid on owed-to-me row",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": 600
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      2,
+      "F",
+      600,
+      600
+     ],
+     [
+      2,
+      "G",
+      0,
+      0
+     ],
+     [
+      2,
+      "K",
+      "paid",
+      "paid"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 2,
+      "direction": "owed_to_me",
+      "mirror": true,
+      "F": 600
+     }
+    ]
+   }
+  },
+  {
+   "name": "part payment owed-to-me",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": 250.5
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      2,
+      "F",
+      250.5,
+      250.5
+     ],
+     [
+      2,
+      "G",
+      349.5,
+      349.5
+     ],
+     [
+      2,
+      "K",
+      "partially paid",
+      "partially paid"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 2,
+      "direction": "owed_to_me",
+      "mirror": true,
+      "F": 250.5
+     }
+    ]
+   }
+  },
+  {
+   "name": "i owe back to pending lowers F with warning",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": 0
+    }
+   },
+   "rows": [
+    3
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      3,
+      "F",
+      0,
+      0
+     ],
+     [
+      3,
+      "G",
+      1000,
+      1000
+     ],
+     [
+      3,
+      "K",
+      "pending",
+      "pending"
+     ]
+    ],
+    "verify": [],
+    "warnings": [
+     "lowering_f"
+    ],
+    "rows": [
+     {
+      "row": 3,
+      "direction": "i_owe",
+      "mirror": false,
+      "F": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "i owe mark paid with comma string",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": "1,000"
+    }
+   },
+   "rows": [
+    3
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      3,
+      "F",
+      1000,
+      1000
+     ],
+     [
+      3,
+      "G",
+      0,
+      0
+     ],
+     [
+      3,
+      "K",
+      "paid",
+      "paid"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 3,
+      "direction": "i_owe",
+      "mirror": false,
+      "F": 1000
+     }
+    ]
+   }
+  },
+  {
+   "name": "i owe part payment",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": "₹ 700"
+    }
+   },
+   "rows": [
+    3
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      3,
+      "F",
+      700,
+      700
+     ],
+     [
+      3,
+      "G",
+      300,
+      300
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 3,
+      "direction": "i_owe",
+      "mirror": false,
+      "F": 700
+     }
+    ]
+   }
+  },
+  {
+   "name": "F' > E rejected",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": 600.01
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "paid_exceeds_share"
+   }
+  },
+  {
+   "name": "F' < 0 rejected",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": -1
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "paid_negative"
+   }
+  },
+  {
+   "name": "F' = F rejected",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": 0
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "no_change"
+   }
+  },
+  {
+   "name": "paise rounding half up",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": "0.005"
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      2,
+      "F",
+      0.01,
+      0.01
+     ],
+     [
+      2,
+      "G",
+      599.99,
+      599.99
+     ],
+     [
+      2,
+      "K",
+      "partially paid",
+      "partially paid"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 2,
+      "direction": "owed_to_me",
+      "mirror": true,
+      "F": 0.01
+     }
+    ]
+   }
+  },
+  {
+   "name": "paise exact share 100.05",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": "100.045"
+    }
+   },
+   "rows": [
+    6
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      6,
+      "F",
+      100.05,
+      100.05
+     ],
+     [
+      6,
+      "G",
+      0,
+      0
+     ],
+     [
+      6,
+      "K",
+      "paid",
+      "paid"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 6,
+      "direction": "owed_to_me",
+      "mirror": true,
+      "F": 100.05
+     }
+    ]
+   }
+  },
+  {
+   "name": "formula G untouched and verified",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": 300
+    }
+   },
+   "rows": [
+    5
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      5,
+      "F",
+      300,
+      300
+     ],
+     [
+      5,
+      "K",
+      "paid",
+      "paid"
+     ]
+    ],
+    "verify": [
+     [
+      5,
+      "G",
+      0
+     ]
+    ],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 5,
+      "direction": "owed_to_me",
+      "mirror": true,
+      "F": 300
+     }
+    ]
+   }
+  },
+  {
+   "name": "lowering F on formula-G row recomputes status",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": 0
+    }
+   },
+   "rows": [
+    5
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      5,
+      "F",
+      0,
+      0
+     ],
+     [
+      5,
+      "K",
+      "pending",
+      "pending"
+     ]
+    ],
+    "verify": [
+     [
+      5,
+      "G",
+      30000
+     ]
+    ],
+    "warnings": [
+     "lowering_f"
+    ],
+    "rows": [
+     {
+      "row": 5,
+      "direction": "owed_to_me",
+      "mirror": true,
+      "F": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "unnamed row can still be paid",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": "250.50"
+    }
+   },
+   "rows": [
+    4
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      4,
+      "F",
+      250.5,
+      250.5
+     ],
+     [
+      4,
+      "G",
+      0,
+      0
+     ],
+     [
+      4,
+      "K",
+      "paid",
+      "paid"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 4,
+      "direction": "owed_to_me",
+      "mirror": true,
+      "F": 250.5
+     }
+    ]
+   }
+  },
+  {
+   "name": "formula K rejected",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": 50
+    }
+   },
+   "rows": [
+    9
+   ],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "formula_cell"
+   }
+  },
+  {
+   "name": "paid not a number",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": "abc"
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 400,
+    "error": "paid_not_a_number"
+   }
+  },
+  {
+   "name": "paid missing",
+   "req": {
+    "action": "set_paid",
+    "payload": {}
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 400,
+    "error": "paid_missing"
+   }
+  },
+  {
+   "name": "paid blank string",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": "  "
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 400,
+    "error": "paid_missing"
+   }
+  },
+  {
+   "name": "set_paid needs exactly one row",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": 1
+    }
+   },
+   "rows": [
+    2,
+    3
+   ],
+   "expect": {
+    "ok": false,
+    "code": 400,
+    "error": "set_paid_one_row"
+   }
+  },
+  {
+   "name": "stale D (direction changed) → 409",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": 600
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 409,
+    "error": "conflict",
+    "conflictRows": [
+     2
+    ]
+   },
+   "stale": {
+    "2": {
+     "D": "i owe"
+    }
+   }
+  },
+  {
+   "name": "stale E (share changed) → 409",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": 600
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 409,
+    "error": "conflict",
+    "conflictRows": [
+     2
+    ]
+   },
+   "stale": {
+    "2": {
+     "E": 700
+    }
+   }
+  },
+  {
+   "name": "D compared case-insensitively, amounts by paise",
+   "req": {
+    "action": "set_paid",
+    "payload": {
+     "paid": 1000
+    }
+   },
+   "rows": [
+    3
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      3,
+      "F",
+      1000,
+      1000
+     ],
+     [
+      3,
+      "G",
+      0,
+      0
+     ],
+     [
+      3,
+      "K",
+      "paid",
+      "paid"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 3,
+      "direction": "i_owe",
+      "mirror": false,
+      "F": 1000
+     }
+    ]
+   },
+   "stale": {
+    "3": {
+     "D": "i owe",
+     "E": "₹1000.00",
+     "K": "Partially Paid"
+    }
+   }
+  },
+  {
+   "name": "blank row → 409 missing",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "Test"
+    }
+   },
+   "rows": [
+    7
+   ],
+   "expect": {
+    "ok": false,
+    "code": 409,
+    "error": "conflict",
+    "conflictRows": [
+     7
+    ]
+   }
+  },
+  {
+   "name": "row not in sheet → 409 missing",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "Test"
+    }
+   },
+   "rows": [
+    99
+   ],
+   "expect": {
+    "ok": false,
+    "code": 409,
+    "error": "conflict",
+    "conflictRows": [
+     99
+    ]
+   }
+  },
+  {
+   "name": "expected incomplete",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "Test"
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 400,
+    "error": "expected_incomplete"
+   },
+   "drop": {
+    "2": [
+     "K"
+    ]
+   }
+  },
+  {
+   "name": "unknown action",
+   "req": {
+    "action": "delete_row",
+    "payload": {}
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 400,
+    "error": "unknown_action"
+   }
+  },
+  {
+   "name": "duplicate row",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "Test"
+    }
+   },
+   "rows": [
+    2,
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 400,
+    "error": "duplicate_row"
+   }
+  },
+  {
+   "name": "bad row number",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "Test"
+    }
+   },
+   "rows": [
+    1
+   ],
+   "expect": {
+    "ok": false,
+    "code": 400,
+    "error": "bad_row"
+   }
+  },
+  {
+   "name": "expected missing",
+   "req": {
+    "action": "set_name",
+    "payload": {
+     "name": "Test"
+    }
+   },
+   "rows": [],
+   "expect": {
+    "ok": false,
+    "code": 400,
+    "error": "expected_missing"
+   }
+  },
+  {
+   "name": "add_split: one row per person, linked, unpaid",
+   "req": {
+    "action": "add_split",
+    "payload": {
+     "date": "2026-11-16",
+     "description": "Photo booth strips",
+     "direction": "owed_to_me",
+     "paidBy": "Vishu",
+     "txnRow": 5,
+     "people": [
+      {
+       "name": "Test P",
+       "share": "200"
+      },
+      {
+       "name": "Test Q",
+       "share": 100,
+       "note": "2 strips"
+      }
+     ]
+    }
+   },
+   "rows": [],
+   "expect": {
+    "ok": true,
+    "cells": [],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": null,
+      "direction": "owed_to_me",
+      "mirror": false
+     },
+     {
+      "row": null,
+      "direction": "owed_to_me",
+      "mirror": false
+     }
+    ],
+    "appends": [
+     [
+      "2026-11-16",
+      "Test P",
+      "Photo booth strips",
+      "owes me",
+      200,
+      0,
+      200,
+      5,
+      "",
+      "Vishu",
+      "pending"
+     ],
+     [
+      "2026-11-16",
+      "Test Q",
+      "Photo booth strips",
+      "owes me",
+      100,
+      0,
+      100,
+      5,
+      "2 strips",
+      "Vishu",
+      "pending"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "add_split: shares beyond the bill are refused",
+   "req": {
+    "action": "add_split",
+    "payload": {
+     "date": "2026-11-16",
+     "description": "Photo booth strips",
+     "direction": "owed_to_me",
+     "paidBy": "Vishu",
+     "txnRow": 5,
+     "people": [
+      {
+       "name": "Test P",
+       "share": 1300
+      }
+     ]
+    }
+   },
+   "rows": [],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "shares_exceed_bill"
+   }
+  },
+  {
+   "name": "add_split: unknown transaction row",
+   "req": {
+    "action": "add_split",
+    "payload": {
+     "date": "2026-11-16",
+     "description": "Photo booth strips",
+     "direction": "owed_to_me",
+     "paidBy": "Vishu",
+     "txnRow": 77,
+     "people": [
+      {
+       "name": "Test P",
+       "share": 1
+      }
+     ]
+    }
+   },
+   "rows": [],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "txn_missing"
+   }
+  },
+  {
+   "name": "add_split: i owe needs exactly one row (my share)",
+   "req": {
+    "action": "add_split",
+    "payload": {
+     "date": "2026-11-16",
+     "description": "Photo booth strips",
+     "direction": "i_owe",
+     "paidBy": "Test R",
+     "txnRow": null,
+     "people": [
+      {
+       "name": "Test R",
+       "share": 1
+      },
+      {
+       "name": "Test S",
+       "share": 1
+      }
+     ]
+    }
+   },
+   "rows": [],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "i_owe_one_row"
+   }
+  },
+  {
+   "name": "add_split: i owe row without a transaction",
+   "req": {
+    "action": "add_split",
+    "payload": {
+     "date": "2026-11-16",
+     "description": "Photo booth strips",
+     "direction": "i_owe",
+     "paidBy": "Test R",
+     "txnRow": null,
+     "people": [
+      {
+       "name": "Test R",
+       "share": "450.5"
+      }
+     ]
+    }
+   },
+   "rows": [],
+   "expect": {
+    "ok": true,
+    "cells": [],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": null,
+      "direction": "i_owe",
+      "mirror": false
+     }
+    ],
+    "appends": [
+     [
+      "2026-11-16",
+      "Test R",
+      "Photo booth strips",
+      "i owe",
+      450.5,
+      0,
+      450.5,
+      "",
+      "",
+      "Test R",
+      "pending"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "add_split: formula-looking text is escaped",
+   "req": {
+    "action": "add_split",
+    "payload": {
+     "date": "2026-11-16",
+     "description": "=SUM(A1)",
+     "direction": "owed_to_me",
+     "paidBy": "Vishu",
+     "txnRow": 5,
+     "people": [
+      {
+       "name": "@Test",
+       "share": 1
+      }
+     ]
+    }
+   },
+   "rows": [],
+   "expect": {
+    "ok": true,
+    "cells": [],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": null,
+      "direction": "owed_to_me",
+      "mirror": false
+     }
+    ],
+    "appends": [
+     [
+      "2026-11-16",
+      "@Test",
+      "=SUM(A1)",
+      "owes me",
+      1,
+      0,
+      1,
+      5,
+      "",
+      "Vishu",
+      "pending"
+     ]
+    ]
+   },
+   "writes": [
+    [
+     "2026-11-16",
+     "'@Test",
+     "'=SUM(A1)",
+     "owes me",
+     1,
+     0,
+     1,
+     5,
+     "",
+     "Vishu",
+     "pending"
+    ]
+   ]
+  },
+  {
+   "name": "add_split: bad date / zero share / no people",
+   "req": {
+    "action": "add_split",
+    "payload": {
+     "date": "16/11/2026",
+     "description": "Photo booth strips",
+     "direction": "owed_to_me",
+     "paidBy": "Vishu",
+     "txnRow": 5,
+     "people": [
+      {
+       "name": "Test P",
+       "share": 1
+      }
+     ]
+    }
+   },
+   "rows": [],
+   "expect": {
+    "ok": false,
+    "code": 400,
+    "error": "bad_date"
+   }
+  },
+  {
+   "name": "add_split: zero share",
+   "req": {
+    "action": "add_split",
+    "payload": {
+     "date": "2026-11-16",
+     "description": "Photo booth strips",
+     "direction": "owed_to_me",
+     "paidBy": "Vishu",
+     "txnRow": 5,
+     "people": [
+      {
+       "name": "Test P",
+       "share": 0
+      }
+     ]
+    }
+   },
+   "rows": [],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "share_invalid"
+   }
+  },
+  {
+   "name": "add_split: no people",
+   "req": {
+    "action": "add_split",
+    "payload": {
+     "date": "2026-11-16",
+     "description": "Photo booth strips",
+     "direction": "owed_to_me",
+     "paidBy": "Vishu",
+     "txnRow": 5,
+     "people": []
+    }
+   },
+   "rows": [],
+   "expect": {
+    "ok": false,
+    "code": 400,
+    "error": "people_missing"
+   }
+  },
+  {
+   "name": "edit_split: new share; formula G verified; status unchanged when still partial",
+   "req": {
+    "action": "edit_split",
+    "payload": {
+     "changes": [
+      {
+       "row": 5,
+       "share": 150
+      }
+     ]
+    }
+   },
+   "rows": [
+    5
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      5,
+      "E",
+      150,
+      150
+     ]
+    ],
+    "verify": [
+     [
+      5,
+      "G",
+      5000
+     ]
+    ],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 5,
+      "direction": "owed_to_me",
+      "mirror": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "edit_split: share below what was already paid",
+   "req": {
+    "action": "edit_split",
+    "payload": {
+     "changes": [
+      {
+       "row": 5,
+       "share": 50
+      }
+     ]
+    }
+   },
+   "rows": [
+    5
+   ],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "share_below_paid"
+   }
+  },
+  {
+   "name": "edit_split: note only",
+   "req": {
+    "action": "edit_split",
+    "payload": {
+     "changes": [
+      {
+       "row": 6,
+       "note": "took 2"
+      }
+     ]
+    }
+   },
+   "rows": [
+    6
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      6,
+      "I",
+      "took 2",
+      "took 2"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 6,
+      "direction": "owed_to_me",
+      "mirror": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "edit_split: shares beyond the linked bill",
+   "req": {
+    "action": "edit_split",
+    "payload": {
+     "changes": [
+      {
+       "row": 2,
+       "share": 1801
+      }
+     ]
+    }
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "shares_exceed_bill"
+   }
+  },
+  {
+   "name": "edit_split: one change per row required",
+   "req": {
+    "action": "edit_split",
+    "payload": {
+     "changes": [
+      {
+       "row": 2,
+       "share": 10
+      }
+     ]
+    }
+   },
+   "rows": [
+    2,
+    6
+   ],
+   "expect": {
+    "ok": false,
+    "code": 400,
+    "error": "changes_missing"
+   }
+  },
+  {
+   "name": "edit_split: no change",
+   "req": {
+    "action": "edit_split",
+    "payload": {
+     "changes": [
+      {
+       "row": 6,
+       "share": "100.05"
+      }
+     ]
+    }
+   },
+   "rows": [
+    6
+   ],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "no_change"
+   }
+  },
+  {
+   "name": "remove_from_split: unpaid row → E 0, G 0, K removed, note keeps old share",
+   "req": {
+    "action": "remove_from_split",
+    "payload": {}
+   },
+   "rows": [
+    2
+   ],
+   "expect": {
+    "ok": true,
+    "cells": [
+     [
+      2,
+      "E",
+      0,
+      0
+     ],
+     [
+      2,
+      "G",
+      0,
+      0
+     ],
+     [
+      2,
+      "K",
+      "removed",
+      "removed"
+     ],
+     [
+      2,
+      "I",
+      "removed from split (share was 600) · 1800",
+      "removed from split (share was 600) · 1800"
+     ]
+    ],
+    "verify": [],
+    "warnings": [],
+    "rows": [
+     {
+      "row": 2,
+      "direction": "owed_to_me",
+      "mirror": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "remove_from_split: refused once someone has paid",
+   "req": {
+    "action": "remove_from_split",
+    "payload": {}
+   },
+   "rows": [
+    3
+   ],
+   "expect": {
+    "ok": false,
+    "code": 422,
+    "error": "has_payments"
+   }
+  }
+ ],
+ "gate": {
+  "existing": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   8,
+   9
+  ],
+  "cases": [
+   {
+    "name": "Splits B on existing row allowed",
+    "cells": [
+     {
+      "sheet": "Splits",
+      "row": 2,
+      "col": "B"
+     }
+    ],
+    "expect": null
+   },
+   {
+    "name": "Splits F/G/K allowed",
+    "cells": [
+     {
+      "sheet": "Splits",
+      "row": 2,
+      "col": "F"
+     },
+     {
+      "sheet": "Splits",
+      "row": 2,
+      "col": "G"
+     },
+     {
+      "sheet": "Splits",
+      "row": 2,
+      "col": "K"
+     }
+    ],
+    "expect": null
+   },
+   {
+    "name": "Transactions cell rejected",
+    "cells": [
+     {
+      "sheet": "Transactions",
+      "row": 2,
+      "col": "L"
+     }
+    ],
+    "expect": "forbidden_sheet"
+   },
+   {
+    "name": "Income cell rejected",
+    "cells": [
+     {
+      "sheet": "Income",
+      "row": 2,
+      "col": "B"
+     }
+    ],
+    "expect": "forbidden_sheet"
+   },
+   {
+    "name": "Splits E allowed (edit_split)",
+    "cells": [
+     {
+      "sheet": "Splits",
+      "row": 2,
+      "col": "E"
+     }
+    ],
+    "expect": null
+   },
+   {
+    "name": "Splits D rejected",
+    "cells": [
+     {
+      "sheet": "Splits",
+      "row": 2,
+      "col": "D"
+     }
+    ],
+    "expect": "forbidden_column"
+   },
+   {
+    "name": "Splits J rejected",
+    "cells": [
+     {
+      "sheet": "Splits",
+      "row": 2,
+      "col": "J"
+     }
+    ],
+    "expect": "forbidden_column"
+   },
+   {
+    "name": "Splits A rejected",
+    "cells": [
+     {
+      "sheet": "Splits",
+      "row": 2,
+      "col": "A"
+     }
+    ],
+    "expect": "forbidden_column"
+   },
+   {
+    "name": "one bad cell poisons the plan",
+    "cells": [
+     {
+      "sheet": "Splits",
+      "row": 2,
+      "col": "B"
+     },
+     {
+      "sheet": "Splits",
+      "row": 2,
+      "col": "D"
+     }
+    ],
+    "expect": "forbidden_column"
+   },
+   {
+    "name": "header row rejected",
+    "cells": [
+     {
+      "sheet": "Splits",
+      "row": 1,
+      "col": "B"
+     }
+    ],
+    "expect": "forbidden_row"
+   },
+   {
+    "name": "non-existent row rejected (no append)",
+    "cells": [
+     {
+      "sheet": "Splits",
+      "row": 99,
+      "col": "B"
+     }
+    ],
+    "expect": "forbidden_row"
+   },
+   {
+    "name": "fractional row rejected",
+    "cells": [
+     {
+      "sheet": "Splits",
+      "row": 2.5,
+      "col": "B"
+     }
+    ],
+    "expect": "forbidden_row"
+   },
+   {
+    "name": "empty plan rejected",
+    "cells": [],
+    "expect": "empty_plan"
+   },
+   {
+    "name": "Splits C (description) rejected",
+    "cells": [
+     {
+      "sheet": "Splits",
+      "row": 2,
+      "col": "C"
+     }
+    ],
+    "expect": "forbidden_column"
+   },
+   {
+    "name": "Splits H (link) rejected",
+    "cells": [
+     {
+      "sheet": "Splits",
+      "row": 2,
+      "col": "H"
+     }
+    ],
+    "expect": "forbidden_column"
+   },
+   {
+    "name": "Splits I (note) allowed",
+    "cells": [
+     {
+      "sheet": "Splits",
+      "row": 2,
+      "col": "I"
+     }
+    ],
+    "expect": null
+   }
+  ]
+ },
+ "base_txns": {
+  "5": 180000,
+  "20": 10000
+ }
+}

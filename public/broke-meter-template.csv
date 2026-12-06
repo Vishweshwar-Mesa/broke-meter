@@ -1,0 +1,4 @@
+Date,Amount (INR),Merchant,Category,Payment method,Notes,Time
+2026-11-01,250,Swiggy,food & delivery,HDFC UPI,Lunch,13:05
+2026-11-02,349,Uber,local travel,HDFC Credit,Office,09:40
+2026-11-03,1299,Amazon,shopping,HDFC Credit,,

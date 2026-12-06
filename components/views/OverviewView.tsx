@@ -1,0 +1,289 @@
+"use client";
+import { spendRate, type RateUnit } from "@/lib/spendRate";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { HeroMoney } from "@/components/motion/CountUp";
+import { useIntro } from "@/components/motion/gsap";
+import { presets } from "@/lib/motion";
+import { heatmapFor, heatmapMonths, overview, type Period } from "@/lib/aggregations";
+import { shortDate, type ISODate } from "@/lib/dates";
+import type { Model } from "@/lib/model";
+import { Donut } from "@/components/charts/Donut";
+import { Heatmap } from "@/components/charts/Heatmap";
+import { Sparkline } from "@/components/charts/Sparkline";
+import { SpendTimeline } from "@/components/charts/SpendTimeline";
+import { Card, CategoryDot, KpiCard, MoneyText, cx } from "@/components/ui/primitives";
+import type { PaymentType } from "@/lib/payments";
+import { formatMoney } from "@/lib/money";
+
+/** Payment-type colours (category tokens, so they adapt to light/dark) and short legend labels. */
+const PAY_COLOR: Record<string, string> = {
+  upi: "var(--accent)",
+  credit: "var(--cat-travel)",
+  debit: "var(--cat-health)",
+  card: "var(--cat-entertainment)",
+  cash: "var(--cat-groceries)",
+  bank: "var(--cat-shopping)",
+  unknown: "var(--cat-other)",
+};
+const PAY_SHORT: Record<string, string> = { card: "Card (other)", bank: "Net banking", unknown: "Not shown" };
+
+export function OverviewView({
+  model,
+  period,
+  periods,
+  today,
+  onCategory,
+  onPaymentType,
+  budgetLeft,
+  onBudget,
+}: {
+  model: Model;
+  period: Period;
+  periods: Period[];
+  today: ISODate;
+  onCategory: (c: string) => void;
+  onPaymentType?: (t: PaymentType) => void;
+  /** This month's budget status (null = no budget yet). */
+  budgetLeft?: { leftP: number; limitP: number; perDayP: number; status: string } | null;
+  onBudget?: () => void;
+}) {
+  const o = useMemo(() => overview(model, period, today), [model, period, today]);
+  // Averages leave one-time spends out (owner, 1 Dec); the hero total keeps them.
+  const rate = useMemo(() => spendRate(o.totalP - o.oneTimeP, period, today), [o.totalP, o.oneTimeP, period, today]);
+  const [unit, setUnitState] = useState<RateUnit>("day");
+  useEffect(() => {
+    try {
+      const u = localStorage.getItem("bm.avgUnit");
+      if (u === "day" || u === "week" || u === "month") setUnitState(u);
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+  const setUnit = (u: RateUnit) => {
+    setUnitState(u);
+    try {
+      localStorage.setItem("bm.avgUnit", u);
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  const [showAll, setShowAll] = useState(false);
+  // Heatmap has its own month switcher; it follows the selected period until you move it.
+  const months = useMemo(() => heatmapMonths(periods), [periods]);
+  const followId = period.id === "last30" || period.id.startsWith("custom:") ? (months.find((m) => m.id === period.end.slice(0, 7)) ?? months[months.length - 1])?.id : period.id;
+  const [heatId, setHeatId] = useState<string | null>(null);
+  useEffect(() => setHeatId(null), [period.id]); // changing the top period re-syncs the heatmap
+  const heatIdx = Math.max(0, months.findIndex((m) => m.id === (heatId ?? followId)));
+  const heatMonth = months[heatIdx];
+  const heatCells = useMemo(() => (heatMonth ? heatmapFor(model, heatMonth, today) : []), [model, heatMonth, today]);
+  const top = showAll ? o.categories : o.categories.slice(0, 5);
+  const more = o.categories.length - 5;
+  const down = o.deltaP < 0;
+  const root = useRef<HTMLDivElement>(null);
+  const [timeline, setTimeline] = useState(false);
+  useIntro(root, true, ["DrawSVGPlugin", "ScrollTrigger"], (g, el) => {
+    presets.overviewIntro(g, el);
+    presets.revealOnScroll(g, el);
+  });
+
+  return (
+    <div ref={root} className="flex flex-col gap-3" data-view="overview">
+      <SpendTimeline open={timeline} onClose={() => setTimeline(false)} model={model} today={today} />
+      <section data-reveal className="rounded-[20px] surface p-4">
+        <div className="flex items-start justify-between gap-3">
+          <p className="label">
+            Spent · {period.label}
+            {period.partial ? " so far" : ""}
+          </p>
+          {/* Tap the line to open the full timeline (stock-app style). */}
+          <button type="button" onClick={() => setTimeline(true)} aria-label="Open spending timeline" className="-m-1 flex shrink-0 items-center gap-1 rounded-[10px] p-1 active:scale-95 hover:bg-raised">
+            <Sparkline values={o.daily.map((d) => d.p)} width={88} height={28} />
+            <span aria-hidden="true" className="text-t14 text-muted">›</span>
+          </button>
+        </div>
+        <HeroMoney p={o.totalP} className="money-hero mt-2 block text-t44 font-semibold leading-[48px]" />
+        {rate && o.totalP > 0 && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-t14">
+              <span className="text-muted">{unit === "month" ? (rate.monthKind === "pace" ? "On pace for" : rate.monthKind === "actual" ? "Whole month" : "Avg") : "Avg"} </span>
+              <MoneyText p={unit === "day" ? rate.perDayP : unit === "week" ? rate.perWeekP : rate.perMonthP} className="font-semibold" />
+              <span className="text-muted">
+                {" "}
+                {unit === "day" ? "a day" : unit === "week" ? "a week" : rate.monthKind === "average" ? "a month" : "this month"}
+              </span>
+              <span className="block text-t12 text-muted">
+                {unit === "month" && rate.monthKind === "pace" ? `at your average so far (${rate.days} ${rate.days === 1 ? "day" : "days"})` : `over ${rate.days} ${rate.days === 1 ? "day" : "days"}`}
+                {o.oneTimeP > 0 ? " · one-time spends left out" : ""}
+              </span>
+            </p>
+            <div role="radiogroup" aria-label="Average per" className="flex rounded-[10px] border border-border bg-card p-0.5">
+              {(["day", "week", "month"] as const).map((u) => (
+                <button key={u} type="button" role="radio" aria-checked={unit === u} onClick={() => setUnit(u)} className={cx("min-h-[36px] min-w-[44px] rounded-[8px] px-2 text-t12 font-semibold", unit === u ? "bg-raised text-text" : "text-muted")}>
+                  /{u}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {budgetLeft && (
+          <button type="button" onClick={onBudget} className={cx("mt-1 flex min-h-[32px] items-center gap-1 text-left text-t13", budgetLeft.leftP < 0 ? "text-bad" : budgetLeft.status === "ahead" || budgetLeft.status === "near" ? "text-flag" : "text-accent")}>
+            {budgetLeft.leftP >= 0 ? `${formatMoney(budgetLeft.leftP)} left to spend this month` : `${formatMoney(-budgetLeft.leftP)} over this month's budget`}
+            {budgetLeft.leftP > 0 && budgetLeft.perDayP > 0 ? ` · ${formatMoney(budgetLeft.perDayP)}/day` : ""} ›
+          </button>
+        )}
+        {o.refundsP > 0 && (
+          <p className="mt-1 text-t12 text-muted">
+            After <MoneyText p={o.refundsP} /> of refunds
+          </p>
+        )}
+        {o.prevP > 0 && (
+          <p className="mt-2 flex items-center gap-2 text-t13 text-muted">
+            <span className={cx("money inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium", down ? "bg-good/15 text-good" : "bg-bad/15 text-bad")}>
+              <span aria-hidden="true">{down ? "↓" : "↑"}</span>
+              {o.deltaPct !== null ? `${Math.abs(o.deltaPct).toFixed(0)}%` : ""}
+              <span className="sr-only">{down ? "less" : "more"} than</span>
+            </span>
+            <span>
+              vs {o.previous.label} · <MoneyText p={o.prevP} />
+            </span>
+          </p>
+        )}
+      </section>
+
+      {o.oneTime.length > 0 && (
+        <Card title="One-time" action={<MoneyText p={o.oneTimeP} className="text-t14 font-semibold" />}>
+          <p className="-mt-1 mb-1 text-t12 text-muted">Included in what you spent; left out of trends, averages and budget suggestions.</p>
+          <ul className="text-t14">
+            {o.oneTime.slice(0, 8).map((t) => (
+              <li key={t.row} className="flex min-h-[44px] items-center justify-between gap-3 border-t border-border py-1.5 first:border-t-0">
+                <span className="min-w-0">
+                  <span className="block truncate">{t.merchant || "Transaction"}</span>
+                  <span className="block text-t12 text-muted">
+                    {t.date ? shortDate(t.date) : "No date"} · {t.category || "other"}
+                  </span>
+                </span>
+                <MoneyText p={t.mineP} className="shrink-0" />
+              </li>
+            ))}
+          </ul>
+          {o.oneTime.length > 8 && <p className="pt-1 text-t12 text-muted">and {o.oneTime.length - 8} more</p>}
+        </Card>
+      )}
+
+      <Card title="By category">
+        {o.categories.length === 0 ? (
+          <p className="text-t13 text-muted">No spending in this period.</p>
+        ) : (
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <div className="self-center">
+              <Donut slices={o.categories} totalP={o.grossP} />
+            </div>
+            <ul className="flex min-w-0 flex-1 flex-col">
+              {top.map((c) => (
+                <li key={c.category} data-legend-row>
+                  <button type="button" onClick={() => onCategory(c.category)} className="flex min-h-[44px] w-full items-center gap-2 text-left">
+                    <CategoryDot category={c.category} />
+                    <span className="min-w-0 flex-1 truncate text-t14 first-letter:uppercase">{c.category}</span>
+                    <MoneyText p={c.p} className="text-t14" />
+                    <span className="money w-10 text-right text-t12 text-muted">{c.pct.toFixed(0)}%</span>
+                  </button>
+                </li>
+              ))}
+              {o.refundsP > 0 && (
+                <li className="flex min-h-[44px] items-center gap-2 border-t border-border">
+                  <span aria-hidden="true" className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-good" />
+                  <span className="min-w-0 flex-1 truncate text-t14">Refunds</span>
+                  <MoneyText p={-o.refundsP} className="text-t14 text-good" />
+                  <span className="w-10" />
+                </li>
+              )}
+              {more > 0 && (
+                <li>
+                  <button type="button" onClick={() => setShowAll((v) => !v)} className="min-h-[44px] text-t13 text-accent">
+                    {showAll ? "Show fewer" : `${more} more`}
+                  </button>
+                </li>
+              )}
+            </ul>
+          </div>
+        )}
+      </Card>
+
+      {o.paymentTypes.length > 0 && (
+        <Card title="Paid with">
+          {/* One split bar + a two-column legend (was one full row per type; owner: too big). */}
+          <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-raised" aria-hidden="true">
+            {o.paymentTypes.map((t) => (
+              <span key={t.id} className="h-full first:rounded-l-full last:rounded-r-full" style={{ width: `${o.grossP > 0 ? Math.max((t.p / o.grossP) * 100, 1) : 0}%`, background: PAY_COLOR[t.id] }} />
+            ))}
+          </div>
+          <ul className="mt-2 grid grid-cols-2 gap-x-4">
+            {o.paymentTypes.map((t) => {
+              const pct = o.grossP > 0 ? (t.p / o.grossP) * 100 : 0;
+              return (
+                <li key={t.id} className="min-w-0">
+                  <button type="button" onClick={() => onPaymentType?.(t.id)} aria-label={`${t.label}: ${t.count} payments, ${pct.toFixed(0)}%`} className="flex min-h-[44px] w-full items-center gap-2 text-left">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: PAY_COLOR[t.id] }} aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-t12 text-muted">
+                        {PAY_SHORT[t.id] ?? t.label} · {pct < 1 && pct > 0 ? "<1" : pct.toFixed(0)}%
+                      </span>
+                      <MoneyText p={t.p} className="block text-t14" />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
+
+      <div className="grid grid-cols-2 gap-3">
+        <KpiCard label="Others owe me" tone="accent" sub="Outstanding, all time">
+          <MoneyText p={o.stats.owedToMeP} />
+        </KpiCard>
+        <KpiCard label="I owe" tone="bad" sub="Outstanding, all time">
+          <MoneyText p={o.stats.iOweP} />
+        </KpiCard>
+        <KpiCard label="Transactions">
+          <span className="money">{o.stats.count}</span>
+        </KpiCard>
+        <KpiCard label="Average per day">
+          <MoneyText p={o.stats.avgPerDayP} />
+        </KpiCard>
+        <div className="col-span-2">
+          <KpiCard label="Biggest expense" sub={o.stats.biggest ? `${o.stats.biggest.merchant}${o.stats.biggest.date ? ` · ${shortDate(o.stats.biggest.date)}` : ""}` : undefined}>
+            {o.stats.biggest ? <MoneyText p={o.stats.biggest.p} /> : "—"}
+          </KpiCard>
+        </div>
+      </div>
+      {o.stats.iOweNotIncludedP > 0 && (
+        <p className="px-1 text-t13 text-muted">
+          Your share of bills others paid (<MoneyText p={o.stats.iOweNotIncludedP} />) isn&apos;t counted in Spent until you pay them back.
+        </p>
+      )}
+
+      <Card
+        title="Heatmap"
+        reveal
+        action={
+          heatMonth && (
+            <div className="flex items-center gap-1">
+              <button type="button" aria-label="Previous month" disabled={heatIdx === 0} onClick={() => setHeatId(months[heatIdx - 1].id)} className="h-11 w-11 rounded-full text-t18 text-muted hover:text-text disabled:opacity-30">
+                ‹
+              </button>
+              <span className="min-w-[88px] text-center text-t13 font-medium" aria-live="polite">
+                {heatMonth.label}
+              </span>
+              <button type="button" aria-label="Next month" disabled={heatIdx >= months.length - 1} onClick={() => setHeatId(months[heatIdx + 1].id)} className="h-11 w-11 rounded-full text-t18 text-muted hover:text-text disabled:opacity-30">
+                ›
+              </button>
+            </div>
+          )
+        }
+      >
+        {heatMonth ? <Heatmap cells={heatCells} label={heatMonth.label} /> : <p className="text-t13 text-muted">No dated spending yet.</p>}
+      </Card>
+    </div>
+  );
+}

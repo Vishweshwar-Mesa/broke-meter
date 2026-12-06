@@ -1,0 +1,2 @@
+/* Runs before first paint: saved appearance (localStorage "bm.theme") and the matching iOS status-bar style. */
+(function(){try{var t=localStorage.getItem("bm.theme");var d=document.documentElement;if(t==="light"||t==="dark")d.setAttribute("data-theme",t);var light=t?t==="light":matchMedia("(prefers-color-scheme: light)").matches;var m=document.createElement("meta");m.name="apple-mobile-web-app-status-bar-style";m.content=light?"default":"black";document.head.appendChild(m);}catch(e){}})();

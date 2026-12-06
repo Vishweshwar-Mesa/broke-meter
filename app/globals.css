@@ -1,0 +1,221 @@
+@import "tailwindcss";
+
+/* Design tokens (section 8). Components use these via Tailwind theme names; no raw hexes in components. */
+:root {
+  /* "Calm premium" dark (default): true black canvas, soft borderless cards, one mint accent. */
+  --canvas: #000000;
+  --card: #121316;
+  --raised: #1c1d22;
+  --border: #23252b;
+  --text: #f2f3f5;
+  --muted: #8d929b;
+  --accent: #4fd1a5;
+  --good: #4fd1a5;
+  --bad: #ff8a7a; /* spend up and "i owe" */
+  --flag: #f2b84b; /* flag / pending / unverified */
+
+  --cat-food-delivery: #f0915f;
+  --cat-dining-out: #e8c15e;
+  --cat-groceries: #86c46d;
+  --cat-quick-commerce: #c8d85e;
+  --cat-travel: #5f95f5;
+  --cat-transport: #7fa6d6;
+  --cat-shopping: #d57fb2;
+  --cat-entertainment: #a48af0;
+  --cat-health: #4fc3cf;
+  --cat-personal-care: #ee8fa4;
+  --cat-subscriptions: #95a6b8;
+  --cat-other: #6b7280;
+
+  color-scheme: dark;
+}
+
+/* Light theme: follows the phone unless the viewer picked one in Settings (html[data-theme]). */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --canvas: #f4f5f7;
+    --card: #ffffff;
+    --raised: #eceef1;
+    --border: #e1e4e8;
+    --text: #111318;
+    --muted: #646b76;
+    --accent: #0b7356;
+    --good: #0b7356;
+    --bad: #b93a2d;
+    --flag: #8a5d00;
+    --cat-food-delivery: #d9712f;
+    --cat-dining-out: #c49a1c;
+    --cat-groceries: #4f9a37;
+    --cat-quick-commerce: #7f8f14;
+    --cat-travel: #2f6fe0;
+    --cat-transport: #4f7fb8;
+    --cat-shopping: #bb4f8e;
+    --cat-entertainment: #7a5ad6;
+    --cat-health: #1f97a3;
+    --cat-personal-care: #d2607a;
+    --cat-subscriptions: #6c7f93;
+    --cat-other: #6b7280;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --canvas: #f4f5f7;
+  --card: #ffffff;
+  --raised: #eceef1;
+  --border: #e1e4e8;
+  --text: #111318;
+  --muted: #646b76;
+  --accent: #0b7356;
+  --good: #0b7356;
+  --bad: #b93a2d;
+  --flag: #8a5d00;
+  --cat-food-delivery: #d9712f;
+  --cat-dining-out: #c49a1c;
+  --cat-groceries: #4f9a37;
+  --cat-quick-commerce: #7f8f14;
+  --cat-travel: #2f6fe0;
+  --cat-transport: #4f7fb8;
+  --cat-shopping: #bb4f8e;
+  --cat-entertainment: #7a5ad6;
+  --cat-health: #1f97a3;
+  --cat-personal-care: #d2607a;
+  --cat-subscriptions: #6c7f93;
+  --cat-other: #6b7280;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-card: var(--card);
+  --color-raised: var(--raised);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --color-flag: var(--flag);
+  --color-cat-food-delivery: var(--cat-food-delivery);
+  --color-cat-dining-out: var(--cat-dining-out);
+  --color-cat-groceries: var(--cat-groceries);
+  --color-cat-quick-commerce: var(--cat-quick-commerce);
+  --color-cat-travel: var(--cat-travel);
+  --color-cat-transport: var(--cat-transport);
+  --color-cat-shopping: var(--cat-shopping);
+  --color-cat-entertainment: var(--cat-entertainment);
+  --color-cat-health: var(--cat-health);
+  --color-cat-personal-care: var(--cat-personal-care);
+  --color-cat-subscriptions: var(--cat-subscriptions);
+  --color-cat-other: var(--cat-other);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* Dynamic Type (audit P2): text sizes are rem on a 17px base, so they follow the iPhone's Text Size
+     setting (and the browser's font size elsewhere). At the default setting they equal the old px sizes.
+     Spacing stays in px so layouts don't stretch. */
+  --spacing: 4px;
+  --text-t10: calc(10rem / 17);
+  --text-t11: calc(11rem / 17);
+  --text-t12: calc(12rem / 17);
+  --text-t13: calc(13rem / 17);
+  --text-t14: calc(14rem / 17);
+  --text-t15: calc(15rem / 17);
+  --text-t16: calc(16rem / 17);
+  --text-t17: calc(17rem / 17);
+  --text-t18: calc(18rem / 17);
+  --text-t20: calc(20rem / 17);
+  --text-t22: calc(22rem / 17);
+  --text-t24: calc(24rem / 17);
+  --text-t28: calc(28rem / 17);
+  --text-t36: calc(36rem / 17);
+  --text-t40: calc(40rem / 17);
+  --text-t44: calc(44rem / 17);
+  --radius-card: 16px;
+  --radius-chip: 12px;
+}
+
+html,
+body {
+  background: var(--canvas);
+  color: var(--text);
+}
+
+/* 17px base = the iPhone's default body size; 106.25% keeps the user's browser font-size choice. */
+html {
+  font-size: 106.25%;
+}
+/* iPhone/iPad only: the system body font tracks Settings → Display → Text Size. */
+@supports (-webkit-touch-callout: none) and (font: -apple-system-body) {
+  html {
+    font: -apple-system-body;
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--text-t15);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+.money {
+  font-variant-numeric: tabular-nums;
+}
+/* Big figures: tight tracking, like a premium finance app. */
+.money-hero {
+  letter-spacing: -0.035em;
+  font-feature-settings: "tnum", "ss01";
+}
+/* Section labels: calm sentence case instead of shouty caps. */
+.label {
+  font-size: var(--text-t13);
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: -0.005em;
+}
+/* Cards lift slightly in light mode, sit flat in dark. */
+.surface {
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .surface { box-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06); }
+}
+:root[data-theme="light"] .surface { box-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .surface { border-color: transparent; }
+}
+:root[data-theme="dark"] .surface { border-color: transparent; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Unknown category: neutral hatch (never colour alone; a label always accompanies it). */
+.hatch {
+  background-image: repeating-linear-gradient(45deg, var(--muted) 0 2px, transparent 2px 5px);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes shimmer {
+  from { background-position: -200px 0; }
+  to { background-position: calc(200px + 100%) 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--raised) 0px, var(--border) 80px, var(--raised) 160px);
+  background-size: 200px 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}

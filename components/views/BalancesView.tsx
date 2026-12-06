@@ -15,6 +15,13 @@ import { CURRENCIES, curInfo, formatCur, type Cur, type FxTable } from "@/lib/cu
 
 const H = { "Content-Type": "application/json", "x-broke-meter": "1" };
 const field = "h-11 w-full rounded-[12px] border border-border bg-raised px-3 text-t16 text-text outline-none focus-visible:ring-2 focus-visible:ring-accent";
+/** Bank-card faces per account type: same in light and dark, so each card always looks like itself. */
+const CARD_STYLE: Record<AccountKind, { bg: string; text: string }> = {
+  bank: { bg: "linear-gradient(135deg, #4b36e8 0%, #8b7cff 100%)", text: "text-white" },
+  credit: { bg: "linear-gradient(135deg, #17151f 0%, #3b2d52 60%, #ff6a5c 160%)", text: "text-white" },
+  cash: { bg: "linear-gradient(135deg, #c8f04a 0%, #8fd14f 100%)", text: "text-[#15131f]" },
+  wallet: { bg: "linear-gradient(135deg, #1677ff 0%, #4fd8e0 100%)", text: "text-white" },
+};
 const KIND_LABEL = Object.fromEntries(ACCOUNT_KINDS.map((k) => [k.id, k.label])) as Record<AccountKind, string>;
 
 export async function saveAccounts(next: AccountsState): Promise<{ ok: boolean; message?: string }> {
@@ -50,6 +57,7 @@ export function BalancesView({ stored: storedRaw, sheet = [], today, canEdit, de
   const toast = useToast();
   const [deciding, setDeciding] = useState<string | null>(null);
   /** Your answer for a same-day movement: after the balance, already included, or null to undo. */
+  const [flash, setFlash] = useState<string | null>(null);
   async function decide(a: Account, d: { row: number; stream: "out" | "in" }, after: boolean | null) {
     if (!canEdit) return onNeedUnlock();
     const k = orderingKey(a, d.stream, d.row);
@@ -180,9 +188,9 @@ export function BalancesView({ stored: storedRaw, sheet = [], today, canEdit, de
 
   return (
     <div className="flex flex-col gap-3" data-view="balances">
-      <section className="surface rounded-[20px] p-4">
+      <section className="hero-glow rounded-[24px] p-5">
         <p className="label">Money in your bank accounts</p>
-        <MoneyText p={s.bankP} className={cx("money-hero mt-1 block text-t36 font-semibold leading-[40px]", s.bankP < 0 && "text-bad")} />
+        <MoneyText p={s.bankP} className={cx("money-hero mt-1 block text-t40 leading-[44px]", s.bankP < 0 && "text-bad")} />
         <p className="text-t12 text-muted">Estimated from each account&apos;s last balance and the payments recorded since. Card dues are not taken off.</p>
         <dl className="mt-3 grid grid-cols-2 gap-2 text-t13">
           {s.hasCards && (
@@ -212,6 +220,40 @@ export function BalancesView({ stored: storedRaw, sheet = [], today, canEdit, de
           </p>
         )}
       </section>
+
+      {s.accounts.length > 0 && (
+        // Account cards (owner, 7 Dec: bank-card style, swipe across instead of reading a list). Tap → its details.
+        <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" data-no-pull aria-label="Your accounts">
+          {s.accounts.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => {
+                const el = document.getElementById(`acct-${a.id}`);
+                el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                setFlash(a.id);
+                setTimeout(() => setFlash((f) => (f === a.id ? null : f)), 1400);
+              }}
+              className={cx("relative flex aspect-[1.62] w-[76%] max-w-[300px] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-[22px] p-4 text-left shadow-lg active:scale-[0.98] transition-transform", CARD_STYLE[a.kind].text)}
+              style={{ background: CARD_STYLE[a.kind].bg }}
+            >
+              <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/10" />
+              <span className="flex items-start justify-between gap-2">
+                <span className="min-w-0">
+                  <span className="block text-t12 opacity-75">{KIND_LABEL[a.kind]}</span>
+                  <span className="font-display block truncate text-t17 font-semibold">{a.name}</span>
+                </span>
+                <span aria-hidden="true" className="text-t20">{a.kind === "bank" ? "🏦" : a.kind === "cash" ? "💵" : a.kind === "wallet" ? "📱" : "💳"}</span>
+              </span>
+              <span>
+                <span className="block text-t12 opacity-75">{a.kind === "credit" ? (a.balanceP > 0 ? "Due" : a.balanceP < 0 ? "In credit" : "No dues") : "Balance"}</span>
+                <AcctMoney cur={a.currency} p={Math.abs(a.balanceP)} className="money-hero block text-t28 leading-tight" />
+                <span className={cx("block text-t11", a.stale ? "font-semibold" : "opacity-75")}>{a.stale ? "Old balance · tap to update" : a.future ? `as of ${shortDate(a.asOf)}` : ago(a.ageDays)}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <Card
         title="Accounts"
@@ -251,7 +293,7 @@ export function BalancesView({ stored: storedRaw, sheet = [], today, canEdit, de
         {!demo && s.accounts.some((a) => original(a).source !== "sheet") && <p className="mb-1 text-t12 text-muted">Tip: swipe left or press and hold an account for Edit and Delete.</p>}
         <ul>
           {s.accounts.map((a) => (
-            <li key={a.id} className="border-t border-border first:border-t-0">
+            <li key={a.id} id={`acct-${a.id}`} className={cx("border-t border-border transition-colors duration-500 first:border-t-0", flash === a.id && "rounded-[12px] bg-accent/10")}>
               <SwipeActions
                 disabled={!!demo}
                 label={a.name}
@@ -657,16 +699,24 @@ function AccountSheet({ stored, account, prefill, sheetCopy, today, onClose, onS
           Name
           <input value={name} maxLength={40} autoFocus={!account && !prefill} placeholder="e.g. HDFC Savings" onChange={(e) => setName(e.target.value)} className={field} />
         </label>
-        <label className="flex flex-col gap-1 text-t12 text-muted">
-          Type
-          <select value={kind} onChange={(e) => setKind(e.target.value as AccountKind)} className={field}>
+        <fieldset className="flex flex-col gap-1 text-t12 text-muted">
+          <legend className="mb-1">Type</legend>
+          <div role="radiogroup" aria-label="Type" className="grid grid-cols-2 gap-2">
             {ACCOUNT_KINDS.map((k) => (
-              <option key={k.id} value={k.id}>
+              <button
+                key={k.id}
+                type="button"
+                role="radio"
+                aria-checked={kind === k.id}
+                onClick={() => setKind(k.id)}
+                className={cx("flex min-h-[56px] flex-col justify-end rounded-[14px] p-2.5 text-left text-t13 font-semibold ring-offset-2 ring-offset-[var(--card)] transition-shadow", CARD_STYLE[k.id].text, kind === k.id ? "ring-2 ring-[var(--text)]" : "opacity-70")}
+                style={{ background: CARD_STYLE[k.id].bg }}
+              >
                 {k.label}
-              </option>
+              </button>
             ))}
-          </select>
-        </label>
+          </div>
+        </fieldset>
         <label className="flex flex-col gap-1 text-t12 text-muted">
           Currency
           <select value={cur} onChange={(e) => setCur(e.target.value as Cur)} className={field}>

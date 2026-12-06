@@ -4,7 +4,7 @@
  * code files (/_next/static/, content-hashed) and a static offline page are kept, so opening the
  * installed app without a connection shows "You're offline" instead of the browser's error page.
  */
-const SHELL = "bm-shell-v1";
+const SHELL = "bm-shell-v2"; // v2 (7 Dec): new logo, colours and offline page
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {

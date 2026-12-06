@@ -1,6 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#0b0c0f"/>
-  <rect x="56" y="56" width="400" height="400" rx="96" fill="#14161b" stroke="#22262e" stroke-width="4"/>
-  <text x="256" y="300" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="188" font-weight="700" fill="#5e9e96">BM</text>
-  <rect x="156" y="336" width="200" height="10" rx="5" fill="#d9776b"/>
+  <!-- Broke Meter: a bold B in front of a meter whose needle has swung to "broke" (left, coral). -->
+  <defs>
+    <linearGradient id="arc" x1="96" y1="0" x2="416" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF6A5C"/>
+      <stop offset="0.5" stop-color="#FFC14D"/>
+      <stop offset="1" stop-color="#C8F04A"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="256" cy="300" r="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2A2540"/>
+      <stop offset="1" stop-color="#0B0B10"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#glow)"/>
+  <!-- meter arc + ticks -->
+  <path d="M106 300 A150 150 0 0 1 406 300" fill="none" stroke="url(#arc)" stroke-width="34" stroke-linecap="round"/>
+  <g stroke="#0B0B10" stroke-width="6" stroke-linecap="round">
+    <path d="M150 194 L160 204"/><path d="M256 150 L256 164"/><path d="M362 194 L352 204"/>
+  </g>
+  <!-- needle, swung right-to-left down to broke -->
+  <path d="M256 300 L120 262" stroke="#F4F2FF" stroke-width="16" stroke-linecap="round"/>
+  <!-- the B -->
+  <path fill="#F4F2FF" d="M186 222 H280 C318 222 340 244 340 274 C340 294 330 308 314 314 C338 321 352 340 352 366 C352 398 328 418 288 418 H186 Z"/>
+  <path fill="url(#glow)" d="M226 256 V300 H274 C291 300 300 291 300 278 C300 265 291 256 274 256 Z M226 332 V384 H281 C300 384 311 374 311 358 C311 342 300 332 281 332 Z"/>
 </svg>

@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { G, prefersReducedMotion, useFlip } from "@/components/motion/gsap";
 import { PullToRefresh } from "@/components/motion/PullToRefresh";
+import { Splash } from "@/components/motion/Splash";
 import { presets } from "@/lib/motion";
 import { BRAND } from "@/lib/brand";
 import { customPeriod, defaultPeriod, flags as computeFlags, listPeriods } from "@/lib/aggregations";
@@ -370,10 +371,11 @@ function Shell() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col">
+      <Splash />
       <header ref={header} className="sticky top-0 z-20 border-b border-border bg-canvas px-4 pb-3" style={{ paddingTop: "calc(env(safe-area-inset-top) + 14px)" }}>
         <div className="flex items-center justify-between gap-2">
           <button type="button" aria-label={tab === "overview" ? "Refresh" : "Home"} className="min-w-0 text-left" onClick={() => (tab !== "overview" ? openModule("expenses") : window.scrollY > 2 ? window.scrollTo({ top: 0, behavior: "smooth" }) : void doRefresh())}>
-            <h1 className="truncate text-t22 font-bold leading-tight tracking-[-0.02em]">{BRAND.name}</h1>
+            <h1 className="font-display truncate text-t24 font-bold leading-tight tracking-[-0.035em]">{BRAND.name}</h1>
             <p className="truncate text-t12 text-muted">
               {BRAND.subtitle} · {refreshing ? "Updating…" : ready ? `Updated ${timeFmt.format(new Date(ready.fetchedAt))} · ${tab === "overview" ? "tap to refresh" : "tap for home"}` : state.status === "error" ? "Not connected" : "Loading…"}
             </p>
@@ -600,7 +602,7 @@ function Shell() {
       {expense !== undefined && today && <ExpenseSheet today={today} txn={expense} prefill={expensePrefill} onClose={() => { setExpense(undefined); setExpensePrefill(undefined); }} onSaved={refresh} />}
       <VoiceSheet open={sheet === "voice"} onClose={() => setSheet(null)} ctx={voiceCtx} onRun={runVoice} />
 
-      <nav aria-label="Main" className="sticky bottom-0 z-20 grid grid-cols-4 border-t border-border bg-canvas" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <nav aria-label="Main" className="sticky bottom-0 z-20 grid grid-cols-4 border-t border-border/60 bg-canvas/80 backdrop-blur-xl backdrop-saturate-150" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         {MODULES.map((m) => {
           const active = moduleOf(tab) === m.id;
           return (
@@ -612,7 +614,7 @@ function Shell() {
               onClick={() => openModule(m.id)}
               className={`relative isolate flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-0.5 text-t11 font-semibold tracking-[-0.01em] transition-colors ${active ? "text-accent" : "text-muted"}`}
             >
-              {active && <span data-tab-indicator data-flip-id="tab-indicator" aria-hidden="true" className="absolute inset-x-3 inset-y-1.5 -z-10 rounded-[14px] bg-accent/12" />}
+              {active && <span data-tab-indicator data-flip-id="tab-indicator" aria-hidden="true" className="absolute inset-x-3 inset-y-1.5 -z-10 rounded-[16px] bg-accent/15" />}
               <ModuleIcon id={m.id} />
               {m.label}
             </button>

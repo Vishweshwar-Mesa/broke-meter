@@ -9,9 +9,9 @@ export const BRAND = {
   /** Muted subtitle shown under the app name in the top bar. */
   subtitle: "What's left",
   /** Canvas colours (dark default / light), used for manifest theme/background and the browser bar. Keep in sync with globals.css. */
-  themeColor: "#000000",
-  backgroundColor: "#000000",
-  themeColorLight: "#f4f5f7",
+  themeColor: "#0b0b10",
+  backgroundColor: "#0b0b10",
+  themeColorLight: "#f5f4f0",
 } as const;
 
 /** Push notification title, always prefixed with the app name, e.g. "Broke Meter: 3 splits need a name". */

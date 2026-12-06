@@ -31,7 +31,7 @@ export function MoneyText({ p, hero, signed, className }: { p: number; hero?: bo
 
 export function Card({ children, className, title, action, dashed, reveal }: { children: ReactNode; className?: string; title?: string; action?: ReactNode; dashed?: boolean; reveal?: boolean }) {
   return (
-    <section data-reveal-card={reveal || undefined} className={cx("rounded-[20px] p-4", dashed ? "border border-dashed border-border bg-card" : "surface", className)}>
+    <section data-reveal-card={reveal || undefined} className={cx("rounded-[22px] p-4", dashed ? "border border-dashed border-border bg-card" : "surface", className)}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
           {title && <h2 className="label">{title}</h2>}
@@ -45,7 +45,7 @@ export function Card({ children, className, title, action, dashed, reveal }: { c
 
 export function KpiCard({ label, children, sub, tone = "default" }: { label: string; children: ReactNode; sub?: ReactNode; tone?: "default" | "accent" | "bad" | "muted" }) {
   return (
-    <div data-kpi className="rounded-[20px] surface p-4">
+    <div data-kpi className="rounded-[22px] surface p-4">
       <p className="text-t12 text-muted">{label}</p>
       <p className={cx("money-hero mt-1 text-t22 font-semibold leading-tight", tone === "accent" && "text-accent", tone === "bad" && "text-bad", tone === "muted" && "text-muted")}>{children}</p>
       {sub && <p className="mt-1 truncate text-t12 text-muted">{sub}</p>}

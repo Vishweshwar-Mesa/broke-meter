@@ -11,7 +11,7 @@ import { Donut } from "@/components/charts/Donut";
 import { Heatmap } from "@/components/charts/Heatmap";
 import { Sparkline } from "@/components/charts/Sparkline";
 import { SpendTimeline } from "@/components/charts/SpendTimeline";
-import { Card, CategoryDot, KpiCard, MoneyText, cx } from "@/components/ui/primitives";
+import { Card, CategoryDot, MoneyText, cx } from "@/components/ui/primitives";
 import type { PaymentType } from "@/lib/payments";
 import { formatMoney } from "@/lib/money";
 
@@ -89,7 +89,7 @@ export function OverviewView({
   return (
     <div ref={root} className="flex flex-col gap-3" data-view="overview">
       <SpendTimeline open={timeline} onClose={() => setTimeline(false)} model={model} today={today} />
-      <section data-reveal className="rounded-[20px] surface p-4">
+      <section data-reveal className="hero-glow rounded-[24px] p-5">
         <div className="flex items-start justify-between gap-3">
           <p className="label">
             Spent · {period.label}
@@ -101,7 +101,7 @@ export function OverviewView({
             <span aria-hidden="true" className="text-t14 text-muted">›</span>
           </button>
         </div>
-        <HeroMoney p={o.totalP} className="money-hero mt-2 block text-t44 font-semibold leading-[48px]" />
+        <HeroMoney p={o.totalP} className="money-hero mt-2 block text-t44 leading-[48px]" />
         {rate && o.totalP > 0 && (
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-t14">
@@ -125,12 +125,6 @@ export function OverviewView({
             </div>
           </div>
         )}
-        {budgetLeft && (
-          <button type="button" onClick={onBudget} className={cx("mt-1 flex min-h-[32px] items-center gap-1 text-left text-t13", budgetLeft.leftP < 0 ? "text-bad" : budgetLeft.status === "ahead" || budgetLeft.status === "near" ? "text-flag" : "text-accent")}>
-            {budgetLeft.leftP >= 0 ? `${formatMoney(budgetLeft.leftP)} left to spend this month` : `${formatMoney(-budgetLeft.leftP)} over this month's budget`}
-            {budgetLeft.leftP > 0 && budgetLeft.perDayP > 0 ? ` · ${formatMoney(budgetLeft.perDayP)}/day` : ""} ›
-          </button>
-        )}
         {o.refundsP > 0 && (
           <p className="mt-1 text-t12 text-muted">
             After <MoneyText p={o.refundsP} /> of refunds
@@ -150,39 +144,34 @@ export function OverviewView({
         )}
       </section>
 
-      {o.oneTime.length > 0 && (
-        <Card title="One-time" action={<MoneyText p={o.oneTimeP} className="text-t14 font-semibold" />}>
-          <p className="-mt-1 mb-1 text-t12 text-muted">Included in what you spent; left out of trends, averages and budget suggestions.</p>
-          <ul className="text-t14">
-            {o.oneTime.slice(0, 8).map((t) => (
-              <li key={t.row} className="flex min-h-[44px] items-center justify-between gap-3 border-t border-border py-1.5 first:border-t-0">
-                <span className="min-w-0">
-                  <span className="block truncate">{t.merchant || "Transaction"}</span>
-                  <span className="block text-t12 text-muted">
-                    {t.date ? shortDate(t.date) : "No date"} · {t.category || "other"}
-                  </span>
-                </span>
-                <MoneyText p={t.mineP} className="shrink-0" />
-              </li>
-            ))}
-          </ul>
-          {o.oneTime.length > 8 && <p className="pt-1 text-t12 text-muted">and {o.oneTime.length - 8} more</p>}
-        </Card>
+      {/* Bento (owner, 7 Dec: premium, not cluttered, still everything): the month at a glance in tiles. */}
+      <div data-reveal className="grid grid-cols-2 gap-3">
+        {budgetLeft && (
+          <Tile
+            wide
+            onClick={onBudget}
+            label="Left to spend this month"
+            tone={budgetLeft.leftP < 0 ? "bad" : budgetLeft.status === "ahead" || budgetLeft.status === "near" ? "flag" : "accent"}
+            value={budgetLeft.leftP >= 0 ? formatMoney(budgetLeft.leftP) : `${formatMoney(-budgetLeft.leftP)} over`}
+            sub={budgetLeft.leftP > 0 && budgetLeft.perDayP > 0 ? `${formatMoney(budgetLeft.perDayP)} a day · of ${formatMoney(budgetLeft.limitP)}` : `of ${formatMoney(budgetLeft.limitP)}`}
+          >
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden="true">
+              <div className={cx("h-full rounded-full", budgetLeft.leftP < 0 ? "bg-bad" : budgetLeft.status === "near" || budgetLeft.status === "ahead" ? "bg-flag" : "bg-accent")} style={{ width: `${budgetLeft.limitP > 0 ? Math.min(100, Math.max(2, ((budgetLeft.limitP - budgetLeft.leftP) / budgetLeft.limitP) * 100)) : 0}%` }} />
+            </div>
+          </Tile>
+        )}
+        <Tile label="Owed to me" tone="accent" value={formatMoney(o.stats.owedToMeP)} sub="Outstanding, all time" />
+        <Tile label="I owe" tone="bad" value={formatMoney(o.stats.iOweP)} sub="Outstanding, all time" />
+        <Tile label="Biggest spend" value={o.stats.biggest ? formatMoney(o.stats.biggest.p) : "—"} sub={o.stats.biggest ? `${o.stats.biggest.merchant}${o.stats.biggest.date ? ` · ${shortDate(o.stats.biggest.date)}` : ""}` : undefined} />
+        <Tile label="Payments" value={String(o.stats.count)} sub="In this period" />
+      </div>
+      {o.stats.iOweNotIncludedP > 0 && (
+        <p className="px-1 text-t13 text-muted">
+          Your share of bills others paid (<MoneyText p={o.stats.iOweNotIncludedP} />) isn&apos;t counted in Spent until you pay them back.
+        </p>
       )}
 
-      {o.regular.length > 0 && (
-        <Card title="Regular" action={<MoneyText p={o.regularP} className="text-t14 font-semibold" />}>
-          <p className="-mt-1 mb-1 text-t12 text-muted">Big spends that keep coming back (tagged per merchant). Included in what you spent and your budget; left out of your daily average.</p>
-          <TxnMiniList rows={o.regular} amount={(t) => t.mineP} />
-        </Card>
-      )}
-
-      {o.family.length > 0 && (
-        <Card title="Family" action={<MoneyText p={o.familyP} className="text-t14 font-semibold" />}>
-          <p className="-mt-1 mb-1 text-t12 text-muted">Paid for family. Not counted as your spending or in your budget; your account balances still include it.</p>
-          <TxnMiniList rows={o.family} amount={(t) => t.amountP} />
-        </Card>
-      )}
+      <SpecialSpends o={o} />
 
       <Card title="By category">
         {o.categories.length === 0 ? (
@@ -252,31 +241,6 @@ export function OverviewView({
         </Card>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <KpiCard label="Others owe me" tone="accent" sub="Outstanding, all time">
-          <MoneyText p={o.stats.owedToMeP} />
-        </KpiCard>
-        <KpiCard label="I owe" tone="bad" sub="Outstanding, all time">
-          <MoneyText p={o.stats.iOweP} />
-        </KpiCard>
-        <KpiCard label="Transactions">
-          <span className="money">{o.stats.count}</span>
-        </KpiCard>
-        <KpiCard label="Average per day">
-          <MoneyText p={o.stats.avgPerDayP} />
-        </KpiCard>
-        <div className="col-span-2">
-          <KpiCard label="Biggest expense" sub={o.stats.biggest ? `${o.stats.biggest.merchant}${o.stats.biggest.date ? ` · ${shortDate(o.stats.biggest.date)}` : ""}` : undefined}>
-            {o.stats.biggest ? <MoneyText p={o.stats.biggest.p} /> : "—"}
-          </KpiCard>
-        </div>
-      </div>
-      {o.stats.iOweNotIncludedP > 0 && (
-        <p className="px-1 text-t13 text-muted">
-          Your share of bills others paid (<MoneyText p={o.stats.iOweNotIncludedP} />) isn&apos;t counted in Spent until you pay them back.
-        </p>
-      )}
-
       <Card
         title="Heatmap"
         reveal
@@ -320,5 +284,50 @@ function TxnMiniList({ rows, amount }: { rows: Txn[]; amount: (t: Txn) => number
       </ul>
       {rows.length > 8 && <p className="pt-1 text-t12 text-muted">and {rows.length - 8} more</p>}
     </>
+  );
+}
+
+function Tile({ label, value, sub, tone = "default", wide, onClick, children }: { label: string; value: string; sub?: string; tone?: "default" | "accent" | "bad" | "flag"; wide?: boolean; onClick?: () => void; children?: React.ReactNode }) {
+  const body = (
+    <>
+      <span className="block text-t12 text-muted">{label}</span>
+      <span className={cx("money-hero mt-1 block text-t24 leading-tight", tone === "accent" && "text-accent", tone === "bad" && "text-bad", tone === "flag" && "text-flag")}>{value}</span>
+      {sub && <span className="mt-0.5 block truncate text-t12 text-muted">{sub}</span>}
+      {children}
+    </>
+  );
+  const cls = cx("surface rounded-[22px] p-4 text-left", wide && "col-span-2");
+  return onClick ? (
+    <button type="button" onClick={onClick} className={cx(cls, "active:scale-[0.98] transition-transform")}>
+      {body}
+    </button>
+  ) : (
+    <div className={cls}>{body}</div>
+  );
+}
+
+/** One-time, regular and family spends in one calm card with a switch, instead of three stacked lists. */
+function SpecialSpends({ o }: { o: ReturnType<typeof overview> }) {
+  const kinds = [
+    { id: "one_time", label: "One-time", p: o.oneTimeP, rows: o.oneTime, amount: (t: Txn) => t.mineP, note: "Counts against your total budget, not a category. Left out of your daily average." },
+    { id: "regular", label: "Regular", p: o.regularP, rows: o.regular, amount: (t: Txn) => t.mineP, note: "Big spends that keep coming back. In your budget, left out of your daily average." },
+    { id: "family", label: "Family", p: o.familyP, rows: o.family, amount: (t: Txn) => t.amountP, note: "Paid for family. Not your spending or budget; balances still include it." },
+  ].filter((k) => k.rows.length > 0);
+  const [sel, setSel] = useState<string | null>(null);
+  if (!kinds.length) return null;
+  const k = kinds.find((x) => x.id === sel) ?? kinds[0]!;
+  return (
+    <Card title="Outside your daily average">
+      <div role="tablist" aria-label="Kind" className="grid gap-2" style={{ gridTemplateColumns: `repeat(${kinds.length}, minmax(0, 1fr))` }}>
+        {kinds.map((x) => (
+          <button key={x.id} type="button" role="tab" aria-selected={x.id === k.id} onClick={() => setSel(x.id)} className={cx("rounded-[14px] border p-2.5 text-left", x.id === k.id ? "border-accent bg-accent/10" : "border-border")}>
+            <span className="block text-t12 text-muted">{x.label}</span>
+            <MoneyText p={x.p} className="block text-t15 font-semibold" />
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-t12 text-muted">{k.note}</p>
+      <TxnMiniList rows={k.rows} amount={k.amount} />
+    </Card>
   );
 }

@@ -371,7 +371,7 @@ function Shell() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col">
-      <Splash />
+      <Splash ready={state.status !== "loading"} />
       <header ref={header} className="sticky top-0 z-20 border-b border-border bg-canvas px-4 pb-3" style={{ paddingTop: "calc(env(safe-area-inset-top) + 14px)" }}>
         <div className="flex items-center justify-between gap-2">
           <button type="button" aria-label={tab === "overview" ? "Refresh" : "Home"} className="min-w-0 text-left" onClick={() => (tab !== "overview" ? openModule("expenses") : window.scrollY > 2 ? window.scrollTo({ top: 0, behavior: "smooth" }) : void doRefresh())}>
@@ -382,12 +382,6 @@ function Shell() {
           </button>
           <div className="flex shrink-0 items-center">
             {refreshing && <span className="mr-1 text-t12 text-muted" role="status">Updating…</span>}
-            <IconButton label="Say a command" onClick={() => setSheet("voice")}>
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                <rect x="9" y="3" width="6" height="11.5" rx="3" fill="none" stroke="currentColor" strokeWidth="2" />
-                <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
-            </IconButton>
             <IconButton label="Search" onClick={() => setSheet("search")}>
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
                 <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -472,7 +466,7 @@ function Shell() {
           <Banner tone="flag">Saving changes is switched off in the sheet&apos;s Apps Script (Script Property WRITES_ENABLED). If it switched itself off after a failed check, see the Apps Script log.</Banner>
         )}
         {ready && ready.mode === "app" && ready.model.txns.length === 0 && (
-          <section className="surface rounded-[20px] p-5">
+          <section className="surface rounded-[22px] p-5">
             <h2 className="text-t20 font-semibold tracking-[-0.01em]">Hi {ready.account?.name ?? "there"} 👋</h2>
             <p className="mt-1 text-t14 text-muted">Upload last month&apos;s bank statement (the PDF your bank emails you works) to see where your money went in about a minute. Everything is private to your account.</p>
             <a href="/setup" className="mt-4 flex h-12 w-full items-center justify-center rounded-[12px] bg-accent text-t15 font-semibold text-canvas active:scale-[0.98]">
@@ -602,10 +596,10 @@ function Shell() {
       {expense !== undefined && today && <ExpenseSheet today={today} txn={expense} prefill={expensePrefill} onClose={() => { setExpense(undefined); setExpensePrefill(undefined); }} onSaved={refresh} />}
       <VoiceSheet open={sheet === "voice"} onClose={() => setSheet(null)} ctx={voiceCtx} onRun={runVoice} />
 
-      <nav aria-label="Main" className="sticky bottom-0 z-20 grid grid-cols-4 border-t border-border/60 bg-canvas/80 backdrop-blur-xl backdrop-saturate-150" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-        {MODULES.map((m) => {
+      <nav aria-label="Main" className="sticky bottom-0 z-20 grid grid-cols-5 border-t border-border/60 bg-canvas/80 backdrop-blur-xl backdrop-saturate-150" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+        {MODULES.map((m, i) => {
           const active = moduleOf(tab) === m.id;
-          return (
+          const tabBtn = (
             <button
               key={m.id}
               type="button"
@@ -614,11 +608,29 @@ function Shell() {
               onClick={() => openModule(m.id)}
               className={`relative isolate flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-0.5 text-t11 font-semibold tracking-[-0.01em] transition-colors ${active ? "text-accent" : "text-muted"}`}
             >
-              {active && <span data-tab-indicator data-flip-id="tab-indicator" aria-hidden="true" className="absolute inset-x-3 inset-y-1.5 -z-10 rounded-[16px] bg-accent/15" />}
+              {active && <span data-tab-indicator data-flip-id="tab-indicator" aria-hidden="true" className="absolute inset-x-2 inset-y-1.5 -z-10 rounded-[16px] bg-accent/15" />}
               <ModuleIcon id={m.id} />
               {m.label}
             </button>
           );
+          // The mic sits in the middle of the tab bar, raised, like a headline feature (owner, 7 Dec).
+          return i === Math.floor(MODULES.length / 2) ? [
+            <div key="voice" className="relative flex items-start justify-center">
+              <button
+                type="button"
+                aria-label="Say a command"
+                onClick={() => setSheet("voice")}
+                className="voice-fab absolute -top-6 grid h-[60px] w-[60px] place-items-center rounded-full text-[#0b0b10] shadow-[0_8px_24px_-6px_var(--accent)] ring-4 ring-canvas transition-transform active:scale-95"
+              >
+                <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+                  <rect x="9" y="3" width="6" height="11.5" rx="3" fill="currentColor" />
+                  <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+                </svg>
+              </button>
+              <span className="mt-[38px] text-t11 font-semibold text-muted">Say it</span>
+            </div>,
+            tabBtn,
+          ] : tabBtn;
         })}
       </nav>
 

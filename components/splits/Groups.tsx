@@ -92,7 +92,7 @@ export function GroupsView({
         const rows = x.bills.flatMap((k) => byKey.get(k)?.rows ?? []);
         const t = groupTotals(rows);
         return (
-          <button key={x.id} type="button" onClick={() => setOpen(x.id)} className="flex items-center justify-between gap-3 rounded-[20px] surface p-4 text-left active:scale-[0.99]">
+          <button key={x.id} type="button" onClick={() => setOpen(x.id)} className="flex items-center justify-between gap-3 rounded-[22px] surface p-4 text-left active:scale-[0.99]">
             <span className="min-w-0">
               <span className="block truncate text-t15 font-medium">{x.name}</span>
               <span className="block text-t12 text-muted">{x.bills.length} {x.bills.length === 1 ? "bill" : "bills"}</span>

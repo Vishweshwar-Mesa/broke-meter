@@ -8,7 +8,7 @@ const SHELL = "bm-shell-v2"; // v2 (7 Dec): new logo, colours and offline page
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(SHELL).then((c) => c.addAll([OFFLINE_URL, "/icons/icon-192.png"])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(SHELL).then((c) => c.addAll([OFFLINE_URL, "/icons/icon-192-v2.png"])).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (event) =>
   event.waitUntil(
@@ -56,8 +56,8 @@ self.addEventListener("push", (event) => {
         body: data.body || "",
         tag: data.tag,
         data: { url: data.url || "/" },
-        icon: "/icons/icon-192.png",
-        badge: "/icons/icon-192.png",
+        icon: "/icons/icon-192-v2.png",
+        badge: "/icons/icon-192-v2.png",
       }),
       // Tell open app windows (bell wiggle + refresh the recent list). No payload content is passed on.
       self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => list.forEach((c) => c.postMessage({ type: "push" }))),

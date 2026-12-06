@@ -64,6 +64,27 @@ export function CategoryDot({ category, size = 10 }: { category: string; size?: 
   );
 }
 
+/** Rounded initial tile, tinted by a colour token (a category, or a person's hashed colour). */
+const PERSON_TINTS = ["food-delivery", "travel", "shopping", "entertainment", "health", "personal-care", "groceries", "dining-out"];
+export function personTint(name: string): string {
+  let h = 0;
+  for (const c of name.toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return PERSON_TINTS[h % PERSON_TINTS.length]!;
+}
+export function Avatar({ label, tint, size = 40, round }: { label: string; tint: string | null; size?: number; round?: boolean }) {
+  const letter = (label.replace(/[^\p{L}\p{N}]/gu, "")[0] ?? "•").toUpperCase();
+  const c = tint ? `var(--cat-${tint})` : "var(--muted)";
+  return (
+    <span
+      aria-hidden="true"
+      className={cx("font-display inline-flex shrink-0 items-center justify-center font-bold", round ? "rounded-full" : "rounded-[14px]")}
+      style={{ width: size, height: size, fontSize: size * 0.42, color: c, background: `color-mix(in srgb, ${c} 16%, transparent)` }}
+    >
+      {letter}
+    </span>
+  );
+}
+
 export function CategoryChip({ category, active, onClick }: { category: string; active?: boolean; onClick?: () => void }) {
   return (
     <button
@@ -168,7 +189,7 @@ export function DirectionAmount({ p, direction, className }: { p: number; direct
 
 export function SegmentedControl<T extends string>({ options, value, onChange, label }: { options: Array<{ value: T; label: string }>; value: T; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="grid rounded-[12px] border border-border bg-card p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+    <div role="tablist" aria-label={label} className="grid rounded-full bg-raised/70 p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -176,7 +197,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
           role="tab"
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cx("min-h-[44px] rounded-[9px] px-2 text-t13 font-medium transition-colors active:scale-[0.97]", value === o.value ? "bg-raised text-text" : "text-muted")}
+          className={cx("min-h-[40px] rounded-full px-2 text-t13 font-semibold transition-all active:scale-[0.97]", value === o.value ? "bg-card text-text shadow-[0_1px_3px_rgb(0_0_0/0.25)]" : "text-muted")}
         >
           {o.label}
         </button>

@@ -6,7 +6,8 @@ import { LONG_PRESS_MS, presets } from "@/lib/motion";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatCur } from "@/lib/currency";
 import { countAsOf, saveCountAs, type CountAs } from "@/components/data/countAs";
-import { Badge, CategoryChip, CategoryDot, Chip, MoneyText, Switch, cx } from "@/components/ui/primitives";
+import { Avatar, Badge, CategoryChip, CategoryDot, Chip, MoneyText, Switch, cx } from "@/components/ui/primitives";
+import { categoryColorKey } from "@/lib/categories";
 import { feedOrder } from "@/lib/aggregations";
 import { categoryLabel } from "@/lib/categories";
 import { PAYMENT_TYPES, paymentAccount, paymentAccounts, paymentType, type PaymentType } from "@/lib/payments";
@@ -146,17 +147,26 @@ export function FeedView({
         <Switch checked={showExcluded} onChange={setShowExcluded} label="Show transfers and family" />
       </label>
 
-      <section className="rounded-[20px] surface px-4">
-        {filtered.length === 0 ? (
+      {filtered.length === 0 ? (
+        <section className="rounded-[22px] surface px-4">
           <p className="py-6 text-center text-t13 text-muted">No transactions match.</p>
-        ) : (
-          <ul>
-            {filtered.slice(0, limit).map((t) => (
-              <FeedRow key={t.row} t={t} onOpen={() => setOpen(t)} onPeek={setPeek} />
-            ))}
-          </ul>
-        )}
-      </section>
+        </section>
+      ) : (
+        // Grouped by day, each day its own card with a total (owner, 7 Dec: premium, easy to scan).
+        dayGroups(filtered.slice(0, limit)).map((g) => (
+          <section key={g.key} className="flex flex-col gap-1.5">
+            <div className="flex items-baseline justify-between px-1 pt-1">
+              <h3 className="text-t13 font-semibold text-muted">{g.label}</h3>
+              <MoneyText p={g.totalP} className="text-t12 text-muted" />
+            </div>
+            <ul className="rounded-[22px] surface px-3">
+              {g.rows.map((t) => (
+                <FeedRow key={t.row} t={t} onOpen={() => setOpen(t)} onPeek={setPeek} />
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
       {filtered.length > limit && (
         <button type="button" onClick={() => setLimit((l) => l + PAGE)} className="min-h-[44px] rounded-[12px] border border-border text-t14 text-accent active:scale-[0.97]">
           Load more ({filtered.length - limit} left)
@@ -239,6 +249,25 @@ function useLongPress(onLong: () => void) {
   };
 }
 
+/** Today / Yesterday / "Mon, 10 Nov" headers with that day's counted total. */
+function dayGroups(rows: Txn[]): Array<{ key: string; label: string; totalP: number; rows: Txn[] }> {
+  const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+  const yest = new Date(Date.now() + 330 * 60_000 - 86_400_000).toISOString().slice(0, 10);
+  const out: Array<{ key: string; label: string; totalP: number; rows: Txn[] }> = [];
+  for (const t of rows) {
+    const key = t.date ?? "none";
+    let g = out[out.length - 1];
+    if (!g || g.key !== key) {
+      const label = !t.date ? "No date" : t.date === today ? "Today" : t.date === yest ? "Yesterday" : new Date(t.date + "T00:00:00Z").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+      g = { key, label, totalP: 0, rows: [] };
+      out.push(g);
+    }
+    g.rows.push(t);
+    if (!t.excluded) g.totalP += t.mineP;
+  }
+  return out;
+}
+
 function FeedRow({ t, onOpen, onPeek }: { t: Txn; onOpen: () => void; onPeek: (t: Txn) => void }) {
   const excluded = !!t.excluded;
   const lp = useLongPress(() => onPeek(t));
@@ -256,14 +285,14 @@ function FeedRow({ t, onOpen, onPeek }: { t: Txn; onOpen: () => void; onPeek: (t
           onOpen();
         }}
         className={cx("flex min-h-[60px] w-full items-center gap-3 py-3 text-left", excluded && "opacity-45")}>
-        <CategoryDot category={t.category || "other"} />
+        <Avatar label={t.merchant || t.rawMerchant || "?"} tint={categoryColorKey(t.category || "other")} />
         <div className="min-w-0 flex-1">
           <p className={cx("truncate text-t15", excluded && "line-through")}>{t.merchant || t.rawMerchant || "Unknown"}</p>
           <p className="truncate text-t12 text-muted">
-            {t.date ? shortDate(t.date) : "No date"}
+            {t.category ? categoryLabel(t.category) : "No category"}
             {` · ${paymentLabel(t.payment)}`}
           </p>
-          <div className="mt-1 flex flex-wrap gap-1">
+          <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
             {t.isSplit && <Badge tone="accent">Split</Badge>}
             {t.flags.includes("attribution_pending") && <Badge tone="flag">Pending</Badge>}
             {(t.flags.includes("unverified_order") || t.flags.includes("unknown_payment")) && <Badge tone="flag">Unverified</Badge>}

@@ -35,6 +35,8 @@ export type Subscription = {
   daysUntil: number;
   status: SubStatus;
   charges: number;
+  /** Bank fees on the last charge (forex markup + GST on a foreign subscription), included in lastP. */
+  feeP?: number;
   /** Paid for family (merchant tagged "family"): listed, but not in my subscription totals. */
   family?: boolean;
 };
@@ -51,9 +53,21 @@ function statusOf(daysUntil: number): SubStatus {
   return "active";
 }
 
-function build(id: string, name: string, cadence: Cadence, confirmed: boolean, charges: Txn[], today: ISODate): Subscription {
-  const sorted = [...charges].sort((a, b) => a.date!.localeCompare(b.date!));
-  const last = sorted[sorted.length - 1];
+/**
+ * A bank's fee row about a charge ("HSBC forex markup + IGST (Claude charge)"): never the subscription's price
+ * itself (owner, 7 Dec: Claude showed ₹52.20 a month because the fee row was the newest "Claude" row).
+ */
+export const FEE_ROW = /\b(mark-?up|forex|fx fee|foreign currency|igst|cgst|sgst|gst|surcharge|conversion fee|cross[- ]?currency)\b/;
+export const isFeeRow = (t: Pick<Txn, "merchant" | "rawMerchant">) => FEE_ROW.test(`${normLower(t.merchant)} ${normLower(t.rawMerchant)}`);
+
+function build(id: string, name: string, cadence: Cadence, confirmed: boolean, all: Txn[], today: ISODate): Subscription {
+  const fees = all.filter(isFeeRow);
+  const charges = all.filter((t) => !isFeeRow(t));
+  const sorted = [...(charges.length ? charges : all)].sort((a, b) => a.date!.localeCompare(b.date!));
+  const base = sorted[sorted.length - 1]!;
+  // Fees on the last charge: dated that day up to 3 days later.
+  const feeP = charges.length ? fees.filter((f) => f.date! >= base.date! && diffDays(base.date!, f.date!) <= 3).reduce((a, f) => a + f.amountP, 0) : 0;
+  const last = { ...base, amountP: base.amountP + feeP };
   const nextDate = nextOf(last.date!, cadence);
   const daysUntil = diffDays(today, nextDate);
   return {
@@ -68,6 +82,7 @@ function build(id: string, name: string, cadence: Cadence, confirmed: boolean, c
     daysUntil,
     status: statusOf(daysUntil),
     charges: sorted.length,
+    ...(feeP > 0 ? { feeP } : {}),
     ...(last.family ? { family: true } : {}),
   };
 }
@@ -96,7 +111,7 @@ export function knownSubscriptions(txns: Txn[], today: ISODate): Subscription[] 
 export function detectRecurring(txns: Txn[], today: ISODate): Subscription[] {
   const groups = new Map<string, Txn[]>();
   for (const t of txns) {
-    if (!usable(t) || matchKnown(t) || t.excluded) continue;
+    if (!usable(t) || matchKnown(t) || t.excluded || isFeeRow(t)) continue;
     const k = normLower(t.merchant);
     if (!k) continue;
     groups.set(k, [...(groups.get(k) ?? []), t]);

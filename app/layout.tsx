@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
   // Status bar style is set by /theme.js (black in dark, default in light) so it matches the theme.
   appleWebApp: { capable: true, title: BRAND.shortName },
-  icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
+  icons: { icon: "/icons/icon-192-v2.png", apple: "/icons/apple-touch-icon-v2.png" },
 };
 
 export const viewport: Viewport = {

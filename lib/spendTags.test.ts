@@ -127,3 +127,19 @@ describe("POST /api/onetime with a merchant tag", () => {
     expect(await store.merchantTags()).toEqual({});
   });
 });
+
+describe("subscriptions: a bank fee row is never the price (owner, 7 Dec: Claude showed ₹52.20)", () => {
+  it("the Claude charge plus its forex markup fee", () => {
+    const s = sheet([
+      T(2, "2026-10-10", 2284.48, "Claude (Anthropic)", "subscriptions"),
+      T(3, "2026-11-11", 2222.89, "Claude (Anthropic)", "subscriptions"),
+      T(4, "2026-11-12", 52.2, "HSBC forex markup + IGST (Claude charge)", "subscriptions"),
+    ]);
+    const claude = knownSubscriptions(s.txns, TODAY).find((x) => x.id === "claude")!;
+    expect(claude.lastDate).toBe("2026-11-11");
+    expect(claude.feeP).toBe(5220);
+    expect(claude.lastP).toBe(222289 + 5220);
+    expect(claude.monthlyP).toBe(227509);
+    expect(claude.charges).toBe(2);
+  });
+});

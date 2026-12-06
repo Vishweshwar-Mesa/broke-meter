@@ -43,7 +43,7 @@ export function TrendsView({ model, period, today }: { model: Model; period: Per
 
   return (
     <div className="flex flex-col gap-3" data-view="trends">
-      <section className="rounded-[20px] surface p-4">
+      <section className="rounded-[22px] surface p-4">
         <label htmlFor="trend-category" className="label">
           Spending
         </label>

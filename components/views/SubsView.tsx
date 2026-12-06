@@ -12,11 +12,11 @@ export function SubsView({ model, today }: { model: Model; today: ISODate }) {
   return (
     <div className="flex flex-col gap-3" data-view="subs">
       <section className="grid grid-cols-2 gap-3">
-        <div className="rounded-[20px] surface p-4">
+        <div className="rounded-[22px] surface p-4">
           <p className="text-t12 text-muted">Per month</p>
           <MoneyText p={totals.monthlyP} className="mt-1 block text-t24 font-semibold" />
         </div>
-        <div className="rounded-[20px] surface p-4">
+        <div className="rounded-[22px] surface p-4">
           <p className="text-t12 text-muted">Per year</p>
           <MoneyText p={totals.annualP} className="mt-1 block text-t24 font-semibold" />
         </div>
@@ -53,7 +53,7 @@ function SubList({ subs, today }: { subs: Subscription[]; today: ISODate }) {
               {s.family && <Badge tone="accent">Family</Badge>}
             </div>
             <p className="mt-0.5 text-t12 text-muted">
-              {s.cadence === "monthly" ? "Monthly" : "Yearly"} · last {dateLabel(s.lastDate, today)} <MoneyText p={s.lastP} /> · next {dateLabel(s.nextDate, today)}{" "}
+              {s.cadence === "monthly" ? "Monthly" : "Yearly"} · last {dateLabel(s.lastDate, today)} <MoneyText p={s.lastP} />{s.feeP ? <> (incl. <MoneyText p={s.feeP} /> bank fee)</> : null} · next {dateLabel(s.nextDate, today)}{" "}
               {s.daysUntil === 0 ? "(today)" : s.daysUntil > 0 ? `(in ${s.daysUntil} day${s.daysUntil === 1 ? "" : "s"})` : `(${-s.daysUntil} day${s.daysUntil === -1 ? "" : "s"} ago)`}
             </p>
           </div>

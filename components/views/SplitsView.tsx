@@ -7,7 +7,7 @@ import { changedKeys, presets } from "@/lib/motion";
 import type { Loaded } from "@/components/data/useDashboard";
 import { MergeSheet, NameSheet, PaymentSheet } from "@/components/splits/Sheets";
 import { StatusPill } from "@/components/splits/StatusPill";
-import { Badge, Card, DirectionAmount, MoneyText, SegmentedControl, SyncChip, cx } from "@/components/ui/primitives";
+import { Badge, Card, DirectionAmount, MoneyText, SegmentedControl, SyncChip, cx, Avatar, personTint } from "@/components/ui/primitives";
 import { BillRow, BillSheet, billProgress } from "@/components/splits/Bills";
 import { SettleSheet } from "@/components/splits/SettleSheet";
 import { PersonSheet } from "@/components/splits/PersonSheet";
@@ -221,18 +221,19 @@ export function SplitsView({ data, refresh, initialView, initialSection, command
 
   return (
     <div ref={root} className="flex flex-col gap-3" data-view="splits">
-      <section className="rounded-[20px] surface p-4">
-        <p className="text-t12 text-muted">Overall</p>
-        <p className="mt-1 text-t15">
-          {netAll > 0 ? "You're owed " : netAll < 0 ? "You owe " : "All settled up"}
-          {netAll !== 0 && <MoneyText p={Math.abs(netAll)} className={cx("text-t28 font-semibold", netAll > 0 ? "text-accent" : "text-bad")} />}
-        </p>
+      <section className="hero-glow rounded-[24px] p-5">
+        <p className="label">{netAll > 0 ? "Overall, you're owed" : netAll < 0 ? "Overall, you owe" : "Overall"}</p>
+        {netAll !== 0 ? (
+          <MoneyText p={Math.abs(netAll)} className={cx("money-hero mt-1 block text-t40 leading-[44px]", netAll > 0 ? "text-accent" : "text-bad")} />
+        ) : (
+          <p className="money-hero mt-1 text-t28">All settled up</p>
+        )}
         <p className="mt-1 text-t12 text-muted">
           Others owe you <MoneyText p={t.owedToMeP} className="text-accent" /> ({t.owedToMeCount} open) · you owe <MoneyText p={t.iOweP} className="text-bad" /> ({t.iOweCount} open)
         </p>
       </section>
       {due.map((r) => (
-        <section key={r.id} className="flex items-center gap-3 rounded-[20px] border border-accent/40 bg-accent/10 p-3">
+        <section key={r.id} className="flex items-center gap-3 rounded-[22px] border border-accent/40 bg-accent/10 p-3">
           <span className="min-w-0 flex-1">
             <span className="block truncate text-t14 font-medium">{r.description} is due</span>
             <span className="block text-t12 text-muted">
@@ -278,7 +279,7 @@ export function SplitsView({ data, refresh, initialView, initialSection, command
             className="h-11 rounded-[12px] border border-border bg-card px-3 text-t15 outline-none focus-visible:ring-2 focus-visible:ring-accent"
           />
           {query.trim() ? (
-            <section className="rounded-[20px] surface px-4">
+            <section className="rounded-[22px] surface px-4">
               <p className="pt-3 text-t12 text-muted">
                 {found.length} {found.length === 1 ? "bill" : "bills"} found (open and settled)
               </p>
@@ -309,7 +310,7 @@ export function SplitsView({ data, refresh, initialView, initialSection, command
             {section === "owed" ? "Owed to me" : "I owe"}: <DirectionAmount p={section === "owed" ? t.owedToMeP : t.iOweP} direction={section === "owed" ? "owed_to_me" : "i_owe"} /> · {openBills.length} open{" "}
             {openBills.length === 1 ? "bill" : "bills"}
           </p>
-          <section className="rounded-[20px] surface px-4">
+          <section className="rounded-[22px] surface px-4">
             {openBills.length === 0 ? (
               <p className="py-6 text-center text-t13 text-muted">{section === "owed" ? "Nobody owes you anything right now." : "You don't owe anyone right now."}</p>
             ) : (
@@ -321,7 +322,7 @@ export function SplitsView({ data, refresh, initialView, initialSection, command
             )}
           </section>
           {settledBills.length > 0 && (
-            <section className="rounded-[20px] surface px-4">
+            <section className="rounded-[22px] surface px-4">
               <button type="button" aria-expanded={showSettledBills} onClick={() => setShowSettledBills((v) => !v)} className="flex min-h-[48px] w-full items-center justify-between text-t13 text-muted">
                 Settled bills ({settledBills.length})<span aria-hidden="true">{showSettledBills ? "▴" : "▾"}</span>
               </button>
@@ -394,7 +395,7 @@ export function SplitsView({ data, refresh, initialView, initialSection, command
             />
           )}
           {settledPeople.length > 0 && (
-            <section className="rounded-[20px] surface px-4">
+            <section className="rounded-[22px] surface px-4">
               <button type="button" aria-expanded={showSettledPeople} onClick={() => setShowSettledPeople((v) => !v)} className="flex min-h-[48px] w-full items-center justify-between text-t13 text-muted">
                 Settled up ({settledPeople.length})<span aria-hidden="true">{showSettledPeople ? "▴" : "▾"}</span>
               </button>
@@ -628,9 +629,10 @@ function PersonBalanceCard({ person, onOpen, onRemind, remindedDays = null }: { 
   const label = person.netP > 0 ? "owes you" : person.netP < 0 ? "you owe" : "settled up";
   const both = person.theyOweMeP > 0 && person.iOweThemP > 0;
   return (
-    <section data-person-card className="flex items-center rounded-[20px] surface">
+    <section data-person-card className="flex items-center rounded-[22px] surface">
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center justify-between gap-3 p-4 text-left active:scale-[0.99]">
-        <span className="min-w-0">
+        <Avatar label={person.name} tint={person.key === "__unnamed" ? null : personTint(person.name)} round />
+        <span className="min-w-0 flex-1">
           <span className="block truncate text-t15 font-medium">{person.name}</span>
           <span className="mt-0.5 block text-t12 text-muted">
             {both ? (
@@ -644,7 +646,7 @@ function PersonBalanceCard({ person, onOpen, onRemind, remindedDays = null }: { 
           </span>
         </span>
         <span className="shrink-0 text-right">
-          <MoneyText p={Math.abs(person.netP)} className={cx("block text-t20 font-semibold", person.netP > 0 ? "text-accent" : person.netP < 0 ? "text-bad" : "text-muted")} />
+          <MoneyText p={Math.abs(person.netP)} className={cx("money-hero block text-t20", person.netP > 0 ? "text-accent" : person.netP < 0 ? "text-bad" : "text-muted")} />
           <span className="text-t12 text-muted">{label}</span>
         </span>
       </button>

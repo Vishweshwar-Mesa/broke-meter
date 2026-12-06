@@ -62,7 +62,7 @@ export function ActivityView({ rows = [] }: { rows?: SplitRow[] }) {
         </Card>
       )}
       {days.map((day) => (
-        <section key={day.label} className="rounded-[20px] surface px-4 pb-1 pt-3">
+        <section key={day.label} className="rounded-[22px] surface px-4 pb-1 pt-3">
           <h3 className="label mb-1">{day.label}</h3>
           <ul>
             {day.items.map(({ e, i, d }) => {

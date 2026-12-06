@@ -10,6 +10,7 @@ import { ALL_FOOD, categoryOptions, categoryView, type Period } from "@/lib/aggr
 import type { ISODate } from "@/lib/dates";
 import type { Model } from "@/lib/model";
 import { formatMoney } from "@/lib/money";
+import { categoryColorKey } from "@/lib/categories";
 import { presets } from "@/lib/motion";
 
 const KEY = "bm.category";
@@ -51,26 +52,30 @@ export function CategoriesView({ model, period, today }: { model: Model; period:
   const up = v.deltaPct !== null && v.deltaPct > 0;
   return (
     <div ref={root} className="flex flex-col gap-3" data-view="food">
-      <section className="rounded-[20px] surface p-4">
-        <label htmlFor="category" className="label">
-          Category
-        </label>
-        <div className="mt-2 flex items-center gap-2">
-          <CategoryDot category={category === ALL_FOOD ? "food & delivery" : category} size={12} />
-          <select
-            id="category"
-            value={category}
-            onChange={(e) => choose(e.target.value)}
-            className="min-h-[44px] w-full min-w-0 flex-1 truncate rounded-[12px] border border-border bg-raised px-3 text-t15 text-text outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            {options.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label} · {formatMoney(o.p)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <p className="mt-4 text-t12 text-muted">
+      {/* Categories as a swipeable row of chips (owner, 7 Dec: no dropdowns), the chosen one in its colour. */}
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none]" data-no-pull role="tablist" aria-label="Category">
+        {options.map((o) => {
+          const key = categoryColorKey(o.id === ALL_FOOD ? "food & delivery" : o.id);
+          const on = o.id === category;
+          return (
+            <button
+              key={o.id}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => choose(o.id)}
+              className={cx("flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border px-3.5 text-t13 font-semibold transition-colors", on ? "border-transparent text-[#0b0b10]" : "border-border text-muted")}
+              style={on && key ? { background: `var(--cat-${key})` } : undefined}
+            >
+              {!on && <CategoryDot category={o.id === ALL_FOOD ? "food & delivery" : o.id} />}
+              <span className="first-letter:uppercase">{o.label}</span>
+              <span className={cx("money font-medium", on ? "opacity-70" : "opacity-60")}>{formatMoney(o.p)}</span>
+            </button>
+          );
+        })}
+      </div>
+      <section className="hero-glow rounded-[24px] p-5">
+        <p className="label">
           {v.label} · {period.label}
         </p>
         <HeroMoney p={v.totalP} className="mt-1 block text-t40 font-semibold leading-[44px]" />

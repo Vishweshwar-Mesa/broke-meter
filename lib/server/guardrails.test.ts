@@ -152,7 +152,7 @@ describe("secrets stay server-side", () => {
     const puts = sw.match(/\.put\(/g) ?? [];
     expect(puts).toHaveLength(1);
     expect(sw.slice(0, sw.indexOf(".put(")).lastIndexOf('url.pathname.startsWith("/_next/static/")')).toBeGreaterThan(-1); // the only cache write is for hashed static files
-    expect(sw).toMatch(/addAll\(\[OFFLINE_URL, "\/icons\/icon-192\.png"\]\)/);
+    expect(sw).toMatch(/addAll\(\[OFFLINE_URL, "\/icons\/icon-192-v2\.png"\]\)/); // icon renamed v2 (7 Dec) so phones fetch the new logo
   });
   it(".env files are ignored except the example", () => {
     const gi = read(".gitignore");

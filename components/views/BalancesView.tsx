@@ -19,7 +19,7 @@ const field = "h-11 w-full rounded-[12px] border border-border bg-raised px-3 te
 const CARD_STYLE: Record<AccountKind, { bg: string; text: string }> = {
   bank: { bg: "linear-gradient(135deg, #4b36e8 0%, #8b7cff 100%)", text: "text-white" },
   credit: { bg: "linear-gradient(135deg, #17151f 0%, #3b2d52 60%, #ff6a5c 160%)", text: "text-white" },
-  cash: { bg: "linear-gradient(135deg, #c8f04a 0%, #8fd14f 100%)", text: "text-[#15131f]" },
+  cash: { bg: "linear-gradient(135deg, #4fd1a5 0%, #1f9e78 100%)", text: "text-[#0b0b10]" },
   wallet: { bg: "linear-gradient(135deg, #1677ff 0%, #4fd8e0 100%)", text: "text-white" },
 };
 const KIND_LABEL = Object.fromEntries(ACCOUNT_KINDS.map((k) => [k.id, k.label])) as Record<AccountKind, string>;
@@ -173,7 +173,7 @@ export function BalancesView({ stored: storedRaw, sheet = [], today, canEdit, de
   if (!s.accounts.length) {
     return (
       <div className="flex flex-col gap-3" data-view="balances">
-        <section className="surface rounded-[20px] p-5">
+        <section className="surface rounded-[22px] p-5">
           <h2 className="text-t20 font-semibold tracking-[-0.01em]">Your balances</h2>
           <p className="mt-1 text-t14 text-muted">Add your bank accounts, cash, wallets and credit cards. Type a balance whenever you check it; uploading a bank statement fills in its closing balance for you.</p>
           <button type="button" onClick={() => open(null)} className="mt-4 h-12 w-full rounded-[12px] bg-accent text-t15 font-semibold text-canvas">
@@ -620,7 +620,7 @@ function Unplaced({ items, sheetRows }: { items: UnplacedItem[]; sheetRows: bool
   const [open, setOpen] = useState(false);
   const total = items.reduce((s, u) => s + u.amountP, 0);
   return (
-    <section className="rounded-[20px] border border-flag/40 px-4">
+    <section className="rounded-[22px] border border-flag/40 px-4">
       <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex min-h-[48px] w-full items-center justify-between gap-3 text-left text-t13">
         <span>
           <span className="block text-text">

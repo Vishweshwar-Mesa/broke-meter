@@ -14,7 +14,7 @@ const dateFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short
 
 function Option({ id, title, tag, open, onToggle, children, summary }: { id: string; title: string; tag?: React.ReactNode; open: boolean; onToggle: () => void; children: React.ReactNode; summary: string }) {
   return (
-    <section className="surface rounded-[20px]">
+    <section className="surface rounded-[22px]">
       <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} className="flex w-full items-start justify-between gap-3 p-4 text-left">
         <span>
           <span className="flex items-center gap-2 text-t16 font-semibold">
@@ -67,7 +67,7 @@ export function SetupView({ name }: { name: string }) {
       )}
 
       {src && !src.sheet && !src.ownerSheetLinked && (
-        <section className="rounded-[20px] border border-accent/40 bg-accent/10 p-4">
+        <section className="rounded-[22px] border border-accent/40 bg-accent/10 p-4">
           <h2 className="text-t16 font-semibold">Already have the Broke Meter sheet?</h2>
           <p className="mt-0.5 text-t13 text-muted">If you own the original sheet (the one Instinct fills), enter its passcode to open it in this account.</p>
           <LinkSheetForm />

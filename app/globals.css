@@ -2,20 +2,20 @@
 
 /* Design tokens (section 8). Components use these via Tailwind theme names; no raw hexes in components. */
 :root {
-  /* "Quirky premium" (owner, 7 Dec): deep ink canvas, lime accent, violet glow, coral for broke. */
+  /* "Quirky premium" (owner, 7 Dec): deep ink canvas, mint accent, violet glow, coral for broke. */
   --canvas: #0b0b10;
   --card: #15151d;
   --raised: #1f1f2a;
   --border: #2a2a36;
   --text: #f4f2ff;
   --muted: #9a97ae;
-  --accent: #c8f04a; /* lime: the needle's "flush" end */
+  --accent: #4fd1a5; /* mint (owner, 7 Dec: "the older green was good") */
   --accent-2: #8b7cff; /* violet: gradients and highlights */
-  --good: #c8f04a;
+  --good: #4fd1a5;
   --bad: #ff6a5c; /* coral: the needle's "broke" end; spend up and "i owe" */
   --flag: #ffc14d; /* amber: flag / pending / unverified */
   --hero-a: rgb(139 124 255 / 0.28);
-  --hero-b: rgb(200 240 74 / 0.12);
+  --hero-b: rgb(79 209 165 / 0.14);
 
   --cat-food-delivery: #ff9a62;
   --cat-dining-out: #ffd166;
@@ -33,7 +33,7 @@
   color-scheme: dark;
 }
 
-/* Light theme: follows the phone unless the viewer picked one in Settings (html[data-theme]). Warm paper, violet ink. */
+/* Light theme: follows the phone unless the viewer picked one in Settings (html[data-theme]). Warm paper, deep green accent, violet glow. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     --canvas: #f5f4f0;
@@ -42,13 +42,13 @@
     --border: #e3e0d8;
     --text: #15131f;
     --muted: #625f73;
-    --accent: #5b45f5;
+    --accent: #0b7356;
     --accent-2: #5b45f5;
-    --good: #1d7a50;
+    --good: #0b7356;
     --bad: #c93a2b;
     --flag: #8a5a00;
     --hero-a: rgb(91 69 245 / 0.14);
-    --hero-b: rgb(200 240 74 / 0.35);
+    --hero-b: rgb(79 209 165 / 0.28);
     --cat-food-delivery: #d9692a;
     --cat-dining-out: #b8890f;
     --cat-groceries: #3f8f4f;
@@ -71,13 +71,13 @@
   --border: #e3e0d8;
   --text: #15131f;
   --muted: #625f73;
-  --accent: #5b45f5;
+  --accent: #0b7356;
   --accent-2: #5b45f5;
-  --good: #1d7a50;
+  --good: #0b7356;
   --bad: #c93a2b;
   --flag: #8a5a00;
   --hero-a: rgb(91 69 245 / 0.14);
-  --hero-b: rgb(200 240 74 / 0.35);
+  --hero-b: rgb(79 209 165 / 0.28);
   --cat-food-delivery: #d9692a;
   --cat-dining-out: #b8890f;
   --cat-groceries: #3f8f4f;
@@ -248,3 +248,22 @@ body {
 }
 .voice-pulse { animation: voice-pulse 1.2s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { .voice-pulse { animation: none; outline: 3px solid currentColor; } }
+
+/* The mic in the tab bar: a mint → violet orb with a soft breathing halo. */
+.voice-fab {
+  background: radial-gradient(120% 120% at 30% 20%, #a6f5d6 0%, #4fd1a5 45%, #1f9e78 100%);
+}
+@keyframes voice-breathe {
+  0%, 100% { box-shadow: 0 8px 24px -6px var(--accent), 0 0 0 0 color-mix(in srgb, var(--accent) 35%, transparent); }
+  50% { box-shadow: 0 8px 24px -6px var(--accent), 0 0 0 8px transparent; }
+}
+.voice-fab { animation: voice-breathe 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .voice-fab { animation: none; } }
+
+/* Opening screen: a small gradient bar sliding while the data loads. */
+@keyframes splash-slide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(330%); }
+}
+.splash-bar { animation: splash-slide 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .splash-bar { animation: none; } }

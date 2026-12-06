@@ -100,8 +100,8 @@ export function BudgetView({ model, today, plan, canEdit, refresh, onNeedUnlock 
       </div>
 
       {!b.hasPlan ? (
-        <section className="surface rounded-[20px] p-5">
-          <h2 className="text-t20 font-semibold tracking-[-0.01em]">Plan your month</h2>
+        <section className="hero-glow rounded-[24px] p-5">
+          <h2 className="font-display text-t24 font-bold tracking-[-0.03em]">Plan your month</h2>
           <p className="mt-1 text-t14 text-muted">Set what you earn, what you want to save, and how much to spend on each category. Broke Meter suggests limits from your last 3 months and warns you at 80% and 100%.</p>
           <button type="button" onClick={() => (canEdit ? setEditing(true) : onNeedUnlock())} className="mt-4 h-12 w-full rounded-[12px] bg-accent text-t15 font-semibold text-canvas">
             Set up my budget
@@ -111,9 +111,9 @@ export function BudgetView({ model, today, plan, canEdit, refresh, onNeedUnlock 
           </p>
         </section>
       ) : (
-        <section className="surface rounded-[20px] p-4">
+        <section className="hero-glow rounded-[24px] p-5">
           <p className="label">{month === thisMonth ? "Left to spend" : "Result"}</p>
-          <p className={cx("money-hero mt-1 text-t36 font-semibold leading-[40px]", t.leftP < 0 && "text-bad")}>{formatMoney(Math.abs(t.leftP))}</p>
+          <p className={cx("money-hero mt-1 text-t40 leading-[44px]", t.leftP < 0 && "text-bad")}>{formatMoney(Math.abs(t.leftP))}</p>
           <p className="text-t13 text-muted">
             {t.leftP < 0 ? "over" : "left"} of {formatMoney(t.limitP)} · spent {formatMoney(t.spentP)}
             {b.refundsP > 0 ? ` (after ${formatMoney(b.refundsP)} refunds)` : ""}

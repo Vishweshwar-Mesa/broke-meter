@@ -71,7 +71,7 @@ export function AssistantInbox({ model, today }: { model: Model; today: ISODate 
         </section>
       ))}
       {fresh && fresh.rows.length > 0 && (
-        <section className="surface rounded-[20px] p-4">
+        <section className="surface rounded-[22px] p-4">
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-start justify-between gap-3 text-left">
             <span>
               <span className="block text-t15 font-semibold">

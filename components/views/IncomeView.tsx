@@ -87,7 +87,7 @@ export function IncomeView({ model, today, isApp, refresh }: { model: Model; tod
         </button>
       </div>
 
-      <section className="surface rounded-[20px] p-4">
+      <section className="surface rounded-[22px] p-4">
         <p className="label">Money in</p>
         <MoneyText p={totalP} className="money-hero mt-1 block text-t36 font-semibold leading-[40px]" />
         <p className="text-t13 text-muted">

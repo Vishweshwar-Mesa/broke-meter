@@ -5,7 +5,8 @@ expense sheet (or a bank statement) into true spending, split balances with frie
 balances, in seconds.
 
 - **Live app:** https://expense-dashboard-self.vercel.app (try **See a demo first** for sample data)
-- **Demo video (7.5 min, voiceover + subtitles):** see the portfolio links in the submission
+- **Demo video (7.5 min, voiceover + subtitles):** https://drive.google.com/file/d/15_0estsqSx7KFpvt0mX_5C6WYl3V6z5j/view
+- **Build overview (Google Doc):** https://docs.google.com/document/d/1riYTpdSwaUy-M2gd58xir6cxSLjYSLc37l3sRANNHR0/edit
 - **Evals report card:** [docs/EVALS.md](docs/EVALS.md): **824 / 824 passed, 0 critical failures**
 - **Tests:** 583 unit tests (`npm test`)
 

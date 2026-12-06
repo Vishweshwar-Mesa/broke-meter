@@ -17,7 +17,7 @@ import { clearSessionCookie, safeEqual, sessionCookie, signSession } from "./ses
 import { canViewSheet, isSheetOwner, requireOwner, resolveViewer, type Viewer, type ViewerResolver } from "./viewer";
 import { readAccountData } from "./dbData";
 import { readAccounts, readPlan } from "./budgetHandlers";
-import { readOneTime } from "./oneTimeHandlers";
+import { readMerchantTags, readOneTime } from "./oneTimeHandlers";
 import { SHARE_HOURS, signShare } from "./share";
 import { RecurringSchema, SplitTemplateSchema, applyRecurringOp, type RecurringOp } from "../splitwise";
 import { accountsEnabled } from "./supabase";
@@ -125,6 +125,7 @@ export async function handleTransactions(req: Request, d?: Deps): Promise<Respon
           authenticated: true,
           writeOffs: [],
           oneTime: await readOneTime(viewer, store).catch(() => []),
+          merchantTags: await readMerchantTags(viewer, store).catch(() => ({})),
           groups: [],
           config: { userName: viewer.profile.display_name, mirrorGraceMinutes: env.mirrorGraceMinutes },
           data,
@@ -149,6 +150,7 @@ export async function handleTransactions(req: Request, d?: Deps): Promise<Respon
         authenticated: true,
         writeOffs: [],
         oneTime: await readOneTime(viewer, store).catch(() => []),
+        merchantTags: await readMerchantTags(viewer, store).catch(() => ({})),
         groups: [],
         config: { userName: viewer.profile.display_name, mirrorGraceMinutes: env.mirrorGraceMinutes },
         data,
@@ -160,7 +162,7 @@ export async function handleTransactions(req: Request, d?: Deps): Promise<Respon
   if (!canViewSheet(viewer, env)) return errorJson(401, "signed_out", "Sign in to see your dashboard.");
   const authenticated = isSheetOwner(viewer); // passcode on this device, or the signed-in owner account
   try {
-    const [data, writeOffs, groups, budget, accounts, recurring, oneTime] = await Promise.all([backend.read(), store.writeOffs().catch(() => [] as string[]), store.groups().catch(() => []), store.budget().catch(() => null), store.accounts().catch(() => null), store.recurring().catch(() => []), store.oneTime().catch(() => [] as string[])]);
+    const [data, writeOffs, groups, budget, accounts, recurring, oneTime, merchantTags] = await Promise.all([backend.read(), store.writeOffs().catch(() => [] as string[]), store.groups().catch(() => []), store.budget().catch(() => null), store.accounts().catch(() => null), store.recurring().catch(() => []), store.oneTime().catch(() => [] as string[]), readMerchantTags(viewer, store).catch(() => ({}))]);
     return json({
       ok: true,
       budget,
@@ -174,6 +176,7 @@ export async function handleTransactions(req: Request, d?: Deps): Promise<Respon
       shared: viewer.kind === "sheet" && viewer.shared ? viewer.shared : null, // opened from a view-only share link
       writeOffs, // app-only write-offs (row identities); the sheet is untouched
       oneTime, // app-only one-time flags (lib/oneTime.ts)
+      merchantTags, // app-only merchant tags: regular / family (lib/spendTags.ts)
       groups, // Splitwise-style groups (app state)
       recurring, // repeating bills (app state; each month confirmed by hand)
       config: { userName: env.userName, mirrorGraceMinutes: env.mirrorGraceMinutes },

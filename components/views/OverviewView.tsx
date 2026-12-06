@@ -6,7 +6,7 @@ import { useIntro } from "@/components/motion/gsap";
 import { presets } from "@/lib/motion";
 import { heatmapFor, heatmapMonths, overview, type Period } from "@/lib/aggregations";
 import { shortDate, type ISODate } from "@/lib/dates";
-import type { Model } from "@/lib/model";
+import type { Model, Txn } from "@/lib/model";
 import { Donut } from "@/components/charts/Donut";
 import { Heatmap } from "@/components/charts/Heatmap";
 import { Sparkline } from "@/components/charts/Sparkline";
@@ -48,8 +48,8 @@ export function OverviewView({
   onBudget?: () => void;
 }) {
   const o = useMemo(() => overview(model, period, today), [model, period, today]);
-  // Averages leave one-time spends out (owner, 1 Dec); the hero total keeps them.
-  const rate = useMemo(() => spendRate(o.totalP - o.oneTimeP, period, today), [o.totalP, o.oneTimeP, period, today]);
+  // Averages leave one-time and regular spends out (owner, 1 + 7 Dec); the hero total keeps them.
+  const rate = useMemo(() => spendRate(o.totalP - o.oneTimeP - o.regularP, period, today), [o.totalP, o.oneTimeP, o.regularP, period, today]);
   const [unit, setUnitState] = useState<RateUnit>("day");
   useEffect(() => {
     try {
@@ -113,7 +113,7 @@ export function OverviewView({
               </span>
               <span className="block text-t12 text-muted">
                 {unit === "month" && rate.monthKind === "pace" ? `at your average so far (${rate.days} ${rate.days === 1 ? "day" : "days"})` : `over ${rate.days} ${rate.days === 1 ? "day" : "days"}`}
-                {o.oneTimeP > 0 ? " · one-time spends left out" : ""}
+                {o.oneTimeP > 0 || o.regularP > 0 ? ` · ${[o.oneTimeP > 0 && "one-time", o.regularP > 0 && "regular"].filter(Boolean).join(" and ")} spends left out` : ""}
               </span>
             </p>
             <div role="radiogroup" aria-label="Average per" className="flex rounded-[10px] border border-border bg-card p-0.5">
@@ -167,6 +167,20 @@ export function OverviewView({
             ))}
           </ul>
           {o.oneTime.length > 8 && <p className="pt-1 text-t12 text-muted">and {o.oneTime.length - 8} more</p>}
+        </Card>
+      )}
+
+      {o.regular.length > 0 && (
+        <Card title="Regular" action={<MoneyText p={o.regularP} className="text-t14 font-semibold" />}>
+          <p className="-mt-1 mb-1 text-t12 text-muted">Big spends that keep coming back (tagged per merchant). Included in what you spent and your budget; left out of your daily average.</p>
+          <TxnMiniList rows={o.regular} amount={(t) => t.mineP} />
+        </Card>
+      )}
+
+      {o.family.length > 0 && (
+        <Card title="Family" action={<MoneyText p={o.familyP} className="text-t14 font-semibold" />}>
+          <p className="-mt-1 mb-1 text-t12 text-muted">Paid for family. Not counted as your spending or in your budget; your account balances still include it.</p>
+          <TxnMiniList rows={o.family} amount={(t) => t.amountP} />
         </Card>
       )}
 
@@ -285,5 +299,26 @@ export function OverviewView({
         {heatMonth ? <Heatmap cells={heatCells} label={heatMonth.label} /> : <p className="text-t13 text-muted">No dated spending yet.</p>}
       </Card>
     </div>
+  );
+}
+
+function TxnMiniList({ rows, amount }: { rows: Txn[]; amount: (t: Txn) => number }) {
+  return (
+    <>
+      <ul className="text-t14">
+        {rows.slice(0, 8).map((t) => (
+          <li key={t.row} className="flex min-h-[44px] items-center justify-between gap-3 border-t border-border py-1.5 first:border-t-0">
+            <span className="min-w-0">
+              <span className="block truncate">{t.merchant || "Transaction"}</span>
+              <span className="block text-t12 text-muted">
+                {t.date ? shortDate(t.date) : "No date"} · {t.category || "other"}
+              </span>
+            </span>
+            <MoneyText p={amount(t)} className="shrink-0" />
+          </li>
+        ))}
+      </ul>
+      {rows.length > 8 && <p className="pt-1 text-t12 text-muted">and {rows.length - 8} more</p>}
+    </>
   );
 }

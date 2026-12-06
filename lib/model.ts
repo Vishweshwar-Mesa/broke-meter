@@ -43,7 +43,8 @@ export type Txn = {
   rawMerchant: string;
   attribution: string;
   /** null = counted; otherwise why it is not spending. */
-  excluded: null | "transfer" | "brother";
+  /** "family": tagged in the app as paid for family (lib/spendTags.ts), not my spending. */
+  excluded: null | "transfer" | "brother" | "family";
   /** My counted amount (rule 3); 0 when excluded or malformed. */
   mineP: number;
   /** The raw amount text when B isn't a rupee amount (e.g. "USD 23.60"): never converted, counted as missing INR. "" otherwise. */
@@ -52,6 +53,10 @@ export type Txn = {
   fx?: { cur: Cur; minor: number; rateDate: ISODate };
   /** Flagged one-time in the app (lib/oneTime.ts): counts in totals, left out of trends and averages. */
   oneTime?: boolean;
+  /** Merchant tagged "regular" in the app: counts in totals and its budget line, left out of the daily pace. */
+  regular?: boolean;
+  /** Merchant tagged "family" in the app: paid for family, not my spending (excluded = "family"). */
+  family?: boolean;
   flags: TxnFlag[];
 };
 

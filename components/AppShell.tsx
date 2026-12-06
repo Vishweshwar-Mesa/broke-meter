@@ -470,6 +470,7 @@ function Shell() {
             )}
             {tab === "balances" && (
               <BalancesView
+                sheetRows={audience === "owner" || audience === "own_sheet"}
                 fx={ready.fx}
                 stored={ready.accounts}
                 sheet={ready.model.sheetAccounts}

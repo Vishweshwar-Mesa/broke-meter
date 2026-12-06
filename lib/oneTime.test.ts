@@ -37,7 +37,7 @@ describe("one-time spends", () => {
     expect(o.daily.find((d) => d.date === "2026-11-12")!.p).toBe(0);
     expect(o.stats.avgPerDayP).toBe(Math.round(80000 / 30));
   });
-  it("left out of time-of-day charts and budget suggestions; budget spent keeps it, run-rate doesn't", () => {
+  it("left out of time-of-day charts and budget suggestions; budget total keeps it, category lines and run-rate don't", () => {
     const ta = timeAnalysis(m, nov, "2026-11-30", {} as never);
     expect(JSON.stringify(ta)).not.toContain("6000000");
     expect(suggestForTotal(m, "2026-12-01", 100000).averages.shopping).toBeUndefined();
@@ -45,7 +45,8 @@ describe("one-time spends", () => {
     expect(b.total.spentP).toBe(6080000);
     expect(b.oneTimeP).toBe(6000000);
     expect(b.total.runRateP).toBe(Math.round(80000 / 30));
-    expect(b.categories[0]!.spentP).toBe(6000000);
+    // Owner, 7 Dec: a one-time spend counts against the month's total only, never a category line.
+    expect(b.categories[0]!.spentP).toBe(0);
     expect(b.categories[0]!.runRateP).toBe(0);
   });
   it("still moves account balances", () => {

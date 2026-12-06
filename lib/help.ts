@@ -73,6 +73,17 @@ export const FAQS: Faq[] = [
     tags: "balance bank card dues calculate running same day order unknown",
   },
   {
+    id: "regular-family",
+    q: "What are one-time, regular and family spends?",
+    a: [
+      "One-time (one payment, e.g. a jacket): counts against your month's total budget, but not against a category, and stays out of your daily average.",
+      "Regular (every payment to a merchant, e.g. a massage every few weeks): counts in its category's budget and your total, but stays out of your daily average, so a big visit doesn't look like overspending.",
+      "Family (every payment to a merchant, e.g. a plan you pay for a parent): not your spending and not in your budget, shown in its own Family card. Your bank balance still includes it.",
+      "Open a transaction to set these. They're saved in the app only; your sheet is never changed.",
+    ],
+    tags: "one-time one off regular recurring family mom parent massage applecare budget average pace exclude",
+  },
+  {
     id: "splits",
     q: "Does Broke Meter move money when I settle a split?",
     a: [

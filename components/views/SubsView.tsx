@@ -21,6 +21,7 @@ export function SubsView({ model, today }: { model: Model; today: ISODate }) {
           <MoneyText p={totals.annualP} className="mt-1 block text-t24 font-semibold" />
         </div>
       </section>
+      {known.some((s) => s.family) && <p className="-mt-1 text-t12 text-muted">Family plans are listed but not included in these totals.</p>}
       <Card title="Subscriptions">
         {known.length === 0 ? <p className="text-t13 text-muted">No known subscriptions found yet.</p> : <SubList subs={known} today={today} />}
       </Card>
@@ -49,6 +50,7 @@ function SubList({ subs, today }: { subs: Subscription[]; today: ISODate }) {
               {s.status === "due_soon" && <Badge tone="flag">Due soon</Badge>}
               {s.status === "overdue" && <Badge tone="bad">Overdue / missing</Badge>}
               {s.status === "active" && <Badge>Active</Badge>}
+              {s.family && <Badge tone="accent">Family</Badge>}
             </div>
             <p className="mt-0.5 text-t12 text-muted">
               {s.cadence === "monthly" ? "Monthly" : "Yearly"} · last {dateLabel(s.lastDate, today)} <MoneyText p={s.lastP} /> · next {dateLabel(s.nextDate, today)}{" "}

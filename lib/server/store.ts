@@ -4,6 +4,7 @@
  * otherwise an in-memory store (dev / fixture / tests only — not durable on Vercel).
  */
 import { BudgetPlanSchema, type BudgetPlan } from "../budget";
+import type { MerchantTags } from "../spendTags";
 import { AccountsStateSchema, type AccountsState } from "../accounts";
 import { Redis } from "@upstash/redis";
 import { z } from "zod";
@@ -191,6 +192,7 @@ const K = {
   own: "bm:own-edits",
   writeOffs: "bm:writeoffs",
   oneTime: "bm:onetime",
+  merchantTags: "bm:merchanttags",
   actions: "bm:actions",
   groups: "bm:groups",
   budget: "bm:budget",
@@ -345,6 +347,18 @@ export class Store {
     return withLock(this.kv, K.oneTime, async () => {
       const next = fn(await this.oneTime());
       await this.kv.set(K.oneTime, next);
+      return next;
+    });
+  }
+
+  /** Merchant tags (regular / family, see lib/spendTags.ts); app only, never the sheet. */
+  async merchantTags(): Promise<MerchantTags> {
+    return (await this.kv.get<MerchantTags>(K.merchantTags)) ?? {};
+  }
+  async updateMerchantTags(fn: (tags: MerchantTags) => MerchantTags): Promise<MerchantTags> {
+    return withLock(this.kv, K.merchantTags, async () => {
+      const next = fn(await this.merchantTags());
+      await this.kv.set(K.merchantTags, next);
       return next;
     });
   }

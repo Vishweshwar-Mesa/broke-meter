@@ -13,6 +13,7 @@
  * Dayparts are clock ranges, not meals (owner's ranges). Night runs past 00:00 to 00:59; Midnight is 01:00–05:59. An expense keeps its own date.
  */
 import type { ISODate } from "./dates";
+import { everyday } from "./spendTags";
 import { addDays, dateRange, weekday } from "./dates";
 import { ALL_FOOD, type Period, elapsedDays } from "./aggregations";
 import { DINING_OUT, FOOD_DELIVERY } from "./categories";
@@ -108,7 +109,7 @@ export function timeAnalysis(model: Model, period: Period, today: ISODate, filte
   const inRange = (t: Txn) => inPeriod(t.date, period.start, lastDay);
   // Same row set as Overview / Categories.
   // Trend charts leave one-time spends out (owner, 1 Dec).
-  const counted = model.txns.filter((t) => !t.excluded && !t.oneTime && inRange(t) && inCategory(t, filters.category));
+  const counted = model.txns.filter((t) => !t.excluded && everyday(t) && inRange(t) && inCategory(t, filters.category));
   const rows = counted.filter((t) => !t.amountRaw);
   const missingInr = counted.filter((t) => !!t.amountRaw).map((t) => ({ row: t.row, merchant: t.merchant, amount: t.amountRaw, date: t.date }));
 

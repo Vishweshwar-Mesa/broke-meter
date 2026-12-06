@@ -8,7 +8,12 @@ import { normLower } from "./text";
 
 export type Cadence = "monthly" | "yearly";
 
-export const KNOWN_SUBS: Array<{ id: string; name: string; cadence: Cadence; match: RegExp; expectedP?: number }> = [
+export const KNOWN_SUBS: Array<{ id: string; name: string; cadence: Cadence; match: RegExp; expectedP?: number; notes?: boolean }> = [
+  // AppleCare+ plans (owner, 7 Dec): one per device, told apart by the device named in the merchant or notes
+  // ("Apple – AppleCare+ Watch", "… (Mom's iPhone)"). Notes are searched for these only.
+  { id: "applecare-mom", name: "AppleCare+ (Mom's iPhone)", cadence: "monthly", match: /apple\s*care.*\b(mom|mum|mother|amma)\b|\b(mom|mum|mother|amma)\b.*apple\s*care/, expectedP: 139900, notes: true },
+  { id: "applecare-watch", name: "AppleCare+ (Watch)", cadence: "monthly", match: /apple\s*care.*\bwatch\b|\bwatch\b.*apple\s*care/, expectedP: 44900, notes: true },
+  { id: "applecare", name: "AppleCare+", cadence: "monthly", match: /apple\s*care/, notes: true },
   { id: "icloud", name: "iCloud+", cadence: "monthly", match: /icloud/, expectedP: 7500 },
   { id: "uber-one", name: "Uber One", cadence: "monthly", match: /uber\s*one/, expectedP: 14900 },
   { id: "claude", name: "Claude", cadence: "monthly", match: /claude|anthropic/ }, // ≈ USD 23.60, INR varies
@@ -30,6 +35,8 @@ export type Subscription = {
   daysUntil: number;
   status: SubStatus;
   charges: number;
+  /** Paid for family (merchant tagged "family"): listed, but not in my subscription totals. */
+  family?: boolean;
 };
 
 const OVERDUE_GRACE_DAYS = 3;
@@ -61,6 +68,7 @@ function build(id: string, name: string, cadence: Cadence, confirmed: boolean, c
     daysUntil,
     status: statusOf(daysUntil),
     charges: sorted.length,
+    ...(last.family ? { family: true } : {}),
   };
 }
 
@@ -68,7 +76,8 @@ const usable = (t: Txn) => !!t.date && t.amountP > 0 && t.excluded !== "transfer
 
 export function matchKnown(t: Txn): (typeof KNOWN_SUBS)[number] | undefined {
   const hay = `${normLower(t.merchant)} | ${normLower(t.rawMerchant)}`;
-  return KNOWN_SUBS.find((s) => s.match.test(hay));
+  const withNotes = `${hay} | ${normLower(t.notes)}`;
+  return KNOWN_SUBS.find((s) => s.match.test(s.notes ? withNotes : hay));
 }
 
 export function knownSubscriptions(txns: Txn[], today: ISODate): Subscription[] {
@@ -114,7 +123,7 @@ export function detectRecurring(txns: Txn[], today: ISODate): Subscription[] {
 }
 
 export function subscriptionTotals(subs: Subscription[]): { monthlyP: number; annualP: number } {
-  const confirmed = subs.filter((s) => s.confirmed);
+  const confirmed = subs.filter((s) => s.confirmed && !s.family);
   const monthlyP = confirmed.reduce((a, s) => a + s.monthlyP, 0);
   const annualP = confirmed.reduce((a, s) => a + (s.cadence === "monthly" ? s.lastP * 12 : s.lastP), 0);
   return { monthlyP, annualP };

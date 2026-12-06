@@ -8,6 +8,7 @@ import { formatCur } from "@/lib/currency";
 import { txnIdentity } from "@/lib/oneTime";
 import { Badge, CategoryChip, CategoryDot, Chip, MoneyText, Switch, cx } from "@/components/ui/primitives";
 import { feedOrder } from "@/lib/aggregations";
+import { categoryLabel } from "@/lib/categories";
 import { PAYMENT_TYPES, paymentAccount, paymentAccounts, paymentType, type PaymentType } from "@/lib/payments";
 import { shortDate } from "@/lib/dates";
 import type { Model, Txn } from "@/lib/model";
@@ -141,8 +142,8 @@ export function FeedView({
         </div>
       )}
       <label className="flex items-center justify-end gap-2 px-1 text-t13 text-muted">
-        Show transfers
-        <Switch checked={showExcluded} onChange={setShowExcluded} label="Show transfers" />
+        Show transfers and family
+        <Switch checked={showExcluded} onChange={setShowExcluded} label="Show transfers and family" />
       </label>
 
       <section className="rounded-[20px] surface px-4">
@@ -166,10 +167,26 @@ export function FeedView({
           t={open}
           model={model}
           onClose={() => setOpen(null)}
-          onOneTime={canFlagOneTime && !open.excluded && refresh ? async (on) => {
-            const r = await fetch("/api/onetime", { method: "POST", headers: { "Content-Type": "application/json", "x-broke-meter": "1" }, body: JSON.stringify({ ids: [txnIdentity(open)], undo: !on }) }).catch(() => null);
-            if (!r?.ok) return false;
-            setOpen({ ...open, oneTime: on });
+          sheetBased={!onEdit}
+          onCountAs={canFlagOneTime && (!open.excluded || open.excluded === "family") && refresh ? async (next) => {
+            // Per row (one-time) and per merchant (regular / family) flags, kept consistent with the one choice shown.
+            const post = (body: unknown) => fetch("/api/onetime", { method: "POST", headers: { "Content-Type": "application/json", "x-broke-meter": "1" }, body: JSON.stringify(body) }).then((r) => r.ok).catch(() => false);
+            const id = txnIdentity(open);
+            const hasTag = open.family || open.regular;
+            const steps: unknown[] = [];
+            if (next === "one_time") {
+              if (open.family) steps.push({ merchant: open.merchant, kind: null });
+              steps.push({ ids: [id], undo: false });
+            } else if (next === "normal") {
+              if (open.oneTime) steps.push({ ids: [id], undo: true });
+              if (hasTag) steps.push({ merchant: open.merchant, kind: null });
+            } else {
+              if (!open.merchant.trim()) return false;
+              if (open.oneTime) steps.push({ ids: [id], undo: true });
+              steps.push({ merchant: open.merchant, kind: next });
+            }
+            for (const b of steps) if (!(await post(b))) return false;
+            setOpen(null);
             await refresh();
             return true;
           } : undefined}
@@ -266,13 +283,14 @@ function FeedRow({ t, onOpen, onPeek }: { t: Txn; onOpen: () => void; onPeek: (t
             {t.isSplit && <Badge tone="accent">Split</Badge>}
             {t.flags.includes("attribution_pending") && <Badge tone="flag">Pending</Badge>}
             {(t.flags.includes("unverified_order") || t.flags.includes("unknown_payment")) && <Badge tone="flag">Unverified</Badge>}
-            {excluded && <Badge>Transfer</Badge>}
+            {excluded && <Badge>{t.excluded === "family" ? "Family" : "Transfer"}</Badge>}
           </div>
         </div>
         <div className="shrink-0 text-right">
           <MoneyText p={excluded ? t.amountP : t.mineP} className={cx("text-t15 font-medium", excluded && "line-through")} />
           {t.fx && <span className="block text-right text-t12 text-muted">≈ from {formatCur(t.fx.minor / 100, t.fx.cur)}</span>}
           {t.oneTime && <span className="block text-right text-t11 font-semibold text-accent">One-time</span>}
+          {t.regular && !t.oneTime && <span className="block text-right text-t11 font-semibold text-accent">Regular</span>}
           {t.isSplit && !excluded && (
             <p className="text-t11 text-muted">
               of <MoneyText p={t.amountP} />
@@ -284,61 +302,105 @@ function FeedRow({ t, onOpen, onPeek }: { t: Txn; onOpen: () => void; onPeek: (t
   );
 }
 
-function TxnDetail({ t, model, onClose, onSplit, onEdit, onOneTime }: { t: Txn; model: Model; onClose: () => void; onSplit?: () => void; onEdit?: () => void; onOneTime?: (on: boolean) => Promise<boolean> }) {
-  const [oneBusy, setOneBusy] = useState(false);
-  const [oneErr, setOneErr] = useState(false);
+type CountAs = "normal" | "one_time" | "regular" | "family";
+const countAsOf = (t: Txn): CountAs => (t.family ? "family" : t.oneTime ? "one_time" : t.regular ? "regular" : "normal");
+/** Notes without the machine time tags ("[time 12:00 transaction IST]", "[no time: …]"). */
+const plainNotes = (n: string) => n.replace(/\[(?:no )?time[^\]]*\]/gi, "").replace(/\s{2,}/g, " ").trim();
+
+function TxnDetail({ t, model, onClose, onSplit, onEdit, onCountAs, sheetBased }: { t: Txn; model: Model; onClose: () => void; onSplit?: () => void; onEdit?: () => void; onCountAs?: (next: CountAs) => Promise<boolean>; sheetBased: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  const cur = countAsOf(t);
   const links = linkSplits(model);
   const linked = model.splits.filter((s) => links.get(s.row)?.row === t.row);
-  const rows: Array<[string, React.ReactNode]> = [
-    ["Date", t.date ?? "Unparseable"],
-    ["Amount", t.fx ? <span key="a">{formatCur(t.fx.minor / 100, t.fx.cur)} ≈ <MoneyText p={t.amountP} /> <span className="text-muted">(ECB rate of {t.fx.rateDate})</span></span> : <MoneyText key="a" p={t.amountP} />],
-    ["Counted (mine)", <MoneyText key="m" p={t.mineP} />],
-    ["Category", t.category || "—"],
+  const notes = plainNotes(t.notes);
+  const facts: Array<[string, React.ReactNode]> = [
+    ["Date", t.date ? shortDate(t.date) : "No readable date"],
     ["Paid from", paymentLabel(t.payment)],
-    ["Payment (as recorded)", t.payment || "—"],
-    ["Raw merchant (N)", t.rawMerchant || "—"],
-    ["Notes (G)", t.notes || "—"],
-    ["Attribution (O)", t.attribution || "—"],
+    ["Category", t.category ? categoryLabel(t.category) : "—"],
   ];
-  if (t.isSplit) {
-    rows.push(["Split with", t.splitWith || "—"], ["Recoverable (K)", <MoneyText key="k" p={t.recoverableP} />], ["Recovered (L)", <MoneyText key="l" p={t.recoveredP} />], ["Recovery status (M)", t.recoveryStatus || "—"]);
-  }
+  if (t.isSplit) facts.push(["Split with", t.splitWith || "—"], ["Bill total", <MoneyText key="b" p={t.amountP} />]);
+  if (t.fx) facts.push(["Paid in", <span key="fx">{formatCur(t.fx.minor / 100, t.fx.cur)} <span className="text-muted">(rate of {t.fx.rateDate})</span></span>]);
+  if (notes) facts.push(["Notes", notes]);
+  // Sheet-only detail, collapsed: useful when fixing a row with your assistant, noise otherwise.
+  const more: Array<[string, React.ReactNode]> = sheetBased
+    ? [
+        ["Sheet row", String(t.row)],
+        ...(t.payment && t.payment !== paymentLabel(t.payment) ? [["Payment as written", t.payment] as [string, React.ReactNode]] : []),
+        ...(t.rawMerchant && t.rawMerchant !== t.merchant ? [["Merchant as written", t.rawMerchant] as [string, React.ReactNode]] : []),
+        ...(t.attribution ? [["Attribution", t.attribution] as [string, React.ReactNode]] : []),
+        ...(t.isSplit ? [["To get back", <MoneyText key="k" p={t.recoverableP} />], ["Got back", <MoneyText key="l" p={t.recoveredP} />], ["Status", t.recoveryStatus || "—"]] as Array<[string, React.ReactNode]> : []),
+        ...(notes !== t.notes && t.notes ? [["Notes as written", t.notes] as [string, React.ReactNode]] : []),
+      ]
+    : [];
+  const merchant = t.merchant || "this merchant";
+  const OPTIONS: Array<[CountAs, string, string]> = [
+    ["normal", "Normal", "Everyday spending."],
+    ["one_time", "One-time", "Just this payment. Counts against your monthly total, not its category, and stays out of your daily average."],
+    ["regular", "Regular", `Every ${merchant} payment. Counts in its category budget, stays out of your daily average.`],
+    ["family", "Family", `Every ${merchant} payment. Not your spending or budget; balances still include it.`],
+  ];
   return (
     <BottomSheet open onClose={onClose} title={t.merchant || "Transaction"}>
-      <dl className="flex flex-col">
-        {rows.map(([k, v]) => (
+      <div>
+        <MoneyText p={t.excluded ? t.amountP : t.mineP} className="block text-t28 font-semibold" />
+        <p className="text-t13 text-muted">
+          {t.excluded === "family" ? "Paid for family" : t.excluded ? "Transfer, not spending" : t.isSplit ? "Your share" : "Counted as your spending"}
+        </p>
+      </div>
+      {onCountAs ? (
+        <div className="mt-3 rounded-[12px] border border-border bg-card p-3">
+          <span className="block text-t15 font-medium">Count this as</span>
+          <div role="radiogroup" aria-label="Count this as" className="mt-2 grid grid-cols-4 rounded-[10px] border border-border bg-canvas p-0.5">
+            {OPTIONS.map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={cur === k}
+                disabled={busy}
+                onClick={async () => {
+                  if (cur === k) return;
+                  setBusy(true);
+                  setErr(!(await onCountAs(k)));
+                  setBusy(false);
+                }}
+                className={cx("min-h-[40px] rounded-[8px] text-t13", cur === k ? "bg-accent font-semibold text-canvas" : "text-muted")}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-t12 text-muted">{OPTIONS.find(([k]) => k === cur)![2]} Saved in the app only.</p>
+          {err && <p className="mt-1 text-t12 text-bad">Couldn&apos;t save. Try again.</p>}
+        </div>
+      ) : cur !== "normal" ? (
+        <p className="mt-3 text-t13 text-muted">Counted as {OPTIONS.find(([k]) => k === cur)![1].toLowerCase()}.</p>
+      ) : null}
+      <dl className="mt-3 flex flex-col">
+        {facts.map(([k, v]) => (
           <div key={k} className="flex justify-between gap-4 border-t border-border py-2.5 text-t14 first:border-t-0">
             <dt className="shrink-0 text-muted">{k}</dt>
             <dd className="min-w-0 break-words text-right">{v}</dd>
           </div>
         ))}
       </dl>
-      {onOneTime ? (
-        <div className="mt-3 rounded-[12px] border border-border bg-card p-3">
-          <div className="flex items-center justify-between gap-3">
-            <span>
-              <span className="block text-t15 font-medium">One-time spend</span>
-              <span className="block text-t12 text-muted">Still counts in your totals and balances, but stays out of trends, averages and budget suggestions. Saved in the app only.</span>
-            </span>
-            <Switch
-              checked={!!t.oneTime}
-              disabled={oneBusy}
-              label="One-time spend"
-              onChange={async (v) => {
-                setOneBusy(true);
-                setOneErr(!(await onOneTime(v)));
-                setOneBusy(false);
-              }}
-            />
-          </div>
-          {oneErr && <p className="mt-1 text-t12 text-bad">Couldn&apos;t save. Try again.</p>}
-        </div>
-      ) : t.oneTime ? (
-        <p className="mt-3 text-t13 text-muted">Marked as a one-time spend.</p>
-      ) : null}
+      {more.length > 0 && (
+        <details className="mt-2 text-t13">
+          <summary className="min-h-[40px] cursor-pointer py-2 text-muted">More from your sheet</summary>
+          <dl className="flex flex-col">
+            {more.map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4 border-t border-border py-2 first:border-t-0">
+                <dt className="shrink-0 text-muted">{k}</dt>
+                <dd className="min-w-0 break-words text-right">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
       {linked.length > 0 && (
         <div className="mt-4">
-          <h3 className="mb-2 label">Linked Splits rows</h3>
+          <h3 className="mb-2 label">Split with</h3>
           <ul className="flex flex-col gap-1 text-t14">
             {linked.map((s) => (
               <li key={s.row} className="flex justify-between gap-3">
@@ -360,9 +422,9 @@ function TxnDetail({ t, model, onClose, onSplit, onEdit, onOneTime }: { t: Txn; 
         <button type="button" onClick={onEdit} className="mt-4 min-h-[48px] w-full rounded-[12px] border border-border px-4 text-t15 font-medium active:scale-[0.97]">
           Edit or delete
         </button>
-      ) : (
-        <p className="mt-4 text-t12 text-muted">The transaction itself is maintained by Instinct; splitting only adds or edits rows in your Splits tab.</p>
-      )}
+      ) : sheetBased ? (
+        <p className="mt-4 text-t12 text-muted">This payment comes from your Google Sheet. Change it there; splitting only adds rows to your Splits tab.</p>
+      ) : null}
     </BottomSheet>
   );
 }

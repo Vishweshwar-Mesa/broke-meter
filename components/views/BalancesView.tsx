@@ -36,7 +36,13 @@ const ago = (days: number) => (days === 0 ? "today" : days === 1 ? "yesterday" :
  * `stored` = balances you saved (typed or from a statement); `sheet` = the sheet's Balances tab. The screen
  * shows them merged (one row per account, newest wins) but every save sends only `stored`.
  */
-export function BalancesView({ stored: storedRaw, sheet = [], today, canEdit, demo, refresh, onNeedUnlock, payments = [], ledger = { out: [], in: [] }, fx = null }: { stored: AccountsState | null; sheet?: Account[]; today: ISODate; canEdit: boolean; demo?: boolean; refresh: () => Promise<unknown>; onNeedUnlock: () => void; payments?: string[]; ledger?: Ledger; fx?: FxTable | null }) {
+/** "Transactions row 553" only for sheet users (it helps fixing the sheet); app accounts see "payment" / "money in". */
+function rowRef(stream: string, row: number, sheetRows: boolean): string {
+  if (!sheetRows) return stream === "in" ? "money in" : "payment";
+  return `${stream === "in" ? "Income" : "Transactions"} row ${row}`;
+}
+
+export function BalancesView({ stored: storedRaw, sheet = [], today, canEdit, demo, refresh, onNeedUnlock, payments = [], ledger = { out: [], in: [] }, fx = null, sheetRows = false }: { sheetRows?: boolean; stored: AccountsState | null; sheet?: Account[]; today: ISODate; canEdit: boolean; demo?: boolean; refresh: () => Promise<unknown>; onNeedUnlock: () => void; payments?: string[]; ledger?: Ledger; fx?: FxTable | null }) {
   const stored = useMemo(() => storedOnly(storedRaw), [storedRaw]);
   const state = useMemo(() => mergeSheetAccounts(stored, sheet), [stored, sheet]);
   // Each balance moved on by the payments and deposits recorded since it was taken (owner, 19 Nov).
@@ -348,7 +354,7 @@ export function BalancesView({ stored: storedRaw, sheet = [], today, canEdit, de
                       return (
                         <li key={`a${d.stream}${d.row}`} className="flex items-center justify-between gap-2 border-t border-border py-1.5 first:border-t-0">
                           <span className="min-w-0 truncate">
-                            {d.label} · {d.stream === "in" ? "Income" : "Transactions"} row {d.row} ({d.deltaP < 0 ? "−" : "+"}
+                            {d.label} · {rowRef(d.stream, d.row, sheetRows)} ({d.deltaP < 0 ? "−" : "+"}
                             <AcctMoney cur={a.currency} p={Math.abs(d.deltaP)} />)
                           </span>
                           {!demo && (
@@ -384,7 +390,7 @@ export function BalancesView({ stored: storedRaw, sheet = [], today, canEdit, de
                         <li key={`${d.stream}${d.row}`} className="border-t border-border py-1.5 first:border-t-0">
                           <span className="flex justify-between gap-3">
                             <span className="min-w-0 truncate">
-                              {d.label} · {d.stream === "in" ? "Income" : "Transactions"} row {d.row}
+                              {d.label} · {rowRef(d.stream, d.row, sheetRows)}
                               {d.time ? ` · ${d.time}` : " · time unknown"}
                             </span>
                             <span className="shrink-0">
@@ -436,7 +442,7 @@ export function BalancesView({ stored: storedRaw, sheet = [], today, canEdit, de
           </div>
         </BottomSheet>
       )}
-      {run.unplaced.length > 0 && <Unplaced items={run.unplaced} />}
+      {run.unplaced.length > 0 && <Unplaced items={run.unplaced} sheetRows={sheetRows} />}
       <p className="px-1 text-t12 text-muted">
         Your typed, statement and sheet balances are kept as they are; the figures above are estimates on top of them. Each starts from what you typed (or your statement or sheet said) and moves with the payments recorded since: spending comes off a bank balance and adds to card dues. Money coming in is added when the Income tab says which account it went into. Not live bank data; type the real balance whenever you check it.
       </p>
@@ -568,7 +574,7 @@ const WHY: Record<UnplacedWhy, string> = {
 };
 
 /** What couldn't be applied to any balance, and why (so the sheet can be fixed). */
-function Unplaced({ items }: { items: UnplacedItem[] }) {
+function Unplaced({ items, sheetRows }: { items: UnplacedItem[]; sheetRows: boolean }) {
   const [open, setOpen] = useState(false);
   const total = items.reduce((s, u) => s + u.amountP, 0);
   return (
@@ -589,7 +595,7 @@ function Unplaced({ items }: { items: UnplacedItem[] }) {
               <span className="min-w-0">
                 <span className="block truncate">{u.label}</span>
                 <span className="block text-t12 text-muted">
-                  {u.date ? shortDate(u.date) : "No date"} · {u.stream === "in" ? "Income" : "Transactions"} row {u.row} · {WHY[u.why]}
+                  {u.date ? shortDate(u.date) : "No date"} · {rowRef(u.stream, u.row, sheetRows)} · {WHY[u.why]}
                   {u.note ? `: ${u.note}` : ""}
                 </span>
               </span>

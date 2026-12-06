@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { parseSheet, type Model } from "@/lib/model";
 import type { FxTable } from "@/lib/currency";
 import { applyOneTime } from "@/lib/oneTime";
+import { applyMerchantTags, type MerchantTags } from "@/lib/spendTags";
 import { applyWriteOffs } from "@/lib/writeoffs";
 import type { Group } from "@/lib/groups";
 import type { SheetResponse } from "@/lib/schema";
@@ -67,7 +68,7 @@ export function useDashboard() {
       const fxP = fetch(`/api/fx?from=${from}&to=${today}`).then((r) => r.json()).then((b: { ok?: boolean; fx?: FxTable }) => (b?.ok && b.fx ? b.fx : null)).catch(() => null);
       const res = await fetch("/api/transactions", { cache: "no-store" });
       const body = (await res.json().catch(() => null)) as
-        | { ok: true; mode?: "sheet" | "app" | "own_sheet" | "demo"; account?: Account; ownerSheetLinked?: boolean; budget?: BudgetPlan | null; accounts?: AccountsState | null; source: "live" | "fixture"; fetchedAt: string; writes: Writes; authenticated: boolean; shared?: { until: number } | null; writeOffs?: string[]; oneTime?: string[]; groups?: Group[]; recurring?: Recurring[]; config: { userName: string; mirrorGraceMinutes: number }; data: SheetResponse }
+        | { ok: true; mode?: "sheet" | "app" | "own_sheet" | "demo"; account?: Account; ownerSheetLinked?: boolean; budget?: BudgetPlan | null; accounts?: AccountsState | null; source: "live" | "fixture"; fetchedAt: string; writes: Writes; authenticated: boolean; shared?: { until: number } | null; writeOffs?: string[]; oneTime?: string[]; merchantTags?: MerchantTags; groups?: Group[]; recurring?: Recurring[]; config: { userName: string; mirrorGraceMinutes: number }; data: SheetResponse }
         | { ok: false; error?: string; message?: string }
         | null;
       if (body && !body.ok && body.error === "signed_out") {
@@ -82,7 +83,7 @@ export function useDashboard() {
       setState({
         status: "ready",
         data: {
-          model: applyOneTime(applyWriteOffs(parseSheet(body.data, { userName: body.config.userName, fx: await fxP }), new Set(body.writeOffs ?? [])), new Set(body.oneTime ?? [])),
+          model: applyMerchantTags(applyOneTime(applyWriteOffs(parseSheet(body.data, { userName: body.config.userName, fx: await fxP }), new Set(body.writeOffs ?? [])), new Set(body.oneTime ?? [])), body.merchantTags ?? {}),
           fx: await fxP,
           writes: body.writes,
           userName: body.config.userName,

@@ -59,7 +59,13 @@ function Line({ l, dot, current }: { l: BudgetLine; dot?: boolean; current?: boo
       <Bar l={l} />
       <p className={cx("mt-1 flex justify-between gap-2 text-t12", l.leftP < 0 ? "text-bad" : "text-muted")}>
         <span>{l.leftP >= 0 ? `${formatMoney(l.leftP)} left` : `${formatMoney(-l.leftP)} over`}</span>
-        {current && (
+        {current && l.regularP !== undefined ? (
+          // Regular spends (a massage every few weeks) aren't a daily pace: show what's used and roughly how many more fit.
+          <span>
+            {formatMoney(l.regularP)} regular
+            {l.regularLeft !== null && l.regularLeft !== undefined ? ` · about ${l.regularLeft} more ${l.regularLeft === 1 ? "fits" : "fit"}` : ""}
+          </span>
+        ) : current && (
           <span className={cx(l.allowanceLeftP > 0 && l.runRateP > l.allowanceLeftP && "text-flag")}>
             {formatMoney(l.runRateP)}/day so far · {l.allowanceLeftP > 0 ? `${formatMoney(l.allowanceLeftP)}/day left` : "nothing left"}
           </span>
@@ -113,7 +119,12 @@ export function BudgetView({ model, today, plan, canEdit, refresh, onNeedUnlock 
             {b.refundsP > 0 ? ` (after ${formatMoney(b.refundsP)} refunds)` : ""}
           </p>
           <Bar l={t} />
-          {month === thisMonth && <BudgetRates spentP={t.spentP} habitSpentP={t.spentP - b.oneTimeP} limitP={t.limitP} elapsed={b.elapsed} daysLeft={b.daysLeft} />}
+          {(b.oneTimeP > 0 || b.regularP > 0) && (
+            <p className="mt-1 text-t12 text-muted">
+              Includes {[b.oneTimeP > 0 && `${formatMoney(b.oneTimeP)} one-time`, b.regularP > 0 && `${formatMoney(b.regularP)} regular`].filter(Boolean).join(" and ")}; the daily pace leaves {b.oneTimeP > 0 && b.regularP > 0 ? "them" : "it"} out.
+            </p>
+          )}
+          {month === thisMonth && <BudgetRates spentP={t.spentP} habitSpentP={b.everydayP} limitP={t.limitP} elapsed={b.elapsed} daysLeft={b.daysLeft} />}
           {month === thisMonth && b.daysLeft > 0 && (
             <p className="mt-2 text-t14">
               {t.leftP > 0 ? (
@@ -160,6 +171,7 @@ export function BudgetView({ model, today, plan, canEdit, refresh, onNeedUnlock 
             ))}
           </ul>
           {b.unbudgetedP > 0 && <p className="mt-2 text-t12 text-muted">Not budgeted: {formatMoney(b.unbudgetedP)} in other categories.</p>}
+          {b.oneTimeP > 0 && <p className="mt-2 text-t12 text-muted">One-time spends ({formatMoney(b.oneTimeP)}) count against the month&apos;s total only, not a category.</p>}
         </Card>
       )}
       {b.payments.length > 0 && (

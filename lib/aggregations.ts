@@ -3,6 +3,7 @@
  * aging and Flags. Pure functions over the parsed Model; "today" is an IST calendar date passed in.
  */
 import { DINING_OUT, FOOD_DELIVERY, categoryColorKey, categoryLabel } from "./categories";
+import { everyday, familyRows } from "./spendTags";
 import { brandOf } from "./brands";
 import { paymentTypeTotals } from "./payments";
 import {
@@ -158,11 +159,15 @@ export function overview(model: Model, period: Period, today: ISODate) {
 
   const lastDay = period.end < today ? period.end : today;
   const days = period.start <= lastDay ? dateRange(period.start, lastDay) : [];
-  // The daily trend line leaves one-time spends out (they'd look like a spike in a habit); totals keep them.
+  // The daily trend line leaves one-time and regular spends out (they'd look like a spike in a habit); totals keep them.
   const perDay = new Map<string, number>();
-  for (const t of counted) if (!t.oneTime) perDay.set(t.date!, (perDay.get(t.date!) ?? 0) + t.mineP);
+  for (const t of counted) if (everyday(t)) perDay.set(t.date!, (perDay.get(t.date!) ?? 0) + t.mineP);
   const oneTime = counted.filter((t) => t.oneTime).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   const oneTimeP = oneTime.reduce((a, t) => a + t.mineP, 0);
+  const regular = counted.filter((t) => t.regular && !t.oneTime).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  const regularP = regular.reduce((a, t) => a + t.mineP, 0);
+  const family = familyRows(model, period.start, period.end > today ? today : period.end);
+  const familyP = family.reduce((a, t) => a + t.amountP, 0);
   const daily = days.map((d) => ({ date: d, p: perDay.get(d) ?? 0 }));
   const heatmap = heatmapFor(model, period, today);
 
@@ -186,9 +191,15 @@ export function overview(model: Model, period: Period, today: ISODate) {
     /** One-time spends in this period (included in totalP). */
     oneTime,
     oneTimeP,
+    /** Regular spends (merchant tagged "regular"): included in totalP, left out of the pace. */
+    regular,
+    regularP,
+    /** Paid for family (merchant tagged "family"): not in totalP. */
+    family,
+    familyP,
     stats: {
       count: counted.length,
-      avgPerDayP: elapsed > 0 ? Math.round((totalP - oneTimeP) / elapsed) : 0,
+      avgPerDayP: elapsed > 0 ? Math.round((totalP - oneTimeP - regularP) / elapsed) : 0,
       biggest: biggest ? { row: biggest.row, merchant: biggest.merchant, p: biggest.mineP, date: biggest.date } : null,
       owedToMeP: out.owedToMeP,
       iOweP: out.iOweP,
@@ -302,14 +313,14 @@ export function categoryView(model: Model, category: string, period: Period, tod
     prevP,
     deltaPct: prevP > 0 ? ((totalP - prevP) / prevP) * 100 : null,
     count: rows.length,
-    // Averages and the weekly trend leave one-time spends out (owner, 1 Dec); totals keep them.
-    perWeek: elapsed > 0 ? (rows.filter((t) => !t.oneTime).length / elapsed) * 7 : 0,
-    avgP: (() => { const r = rows.filter((t) => !t.oneTime); return r.length ? Math.round(r.reduce((a, t) => a + t.mineP, 0) / r.length) : 0; })(),
+    // Averages and the weekly trend leave one-time and regular spends out (owner, 1 + 7 Dec); totals keep them.
+    perWeek: elapsed > 0 ? (rows.filter(everyday).length / elapsed) * 7 : 0,
+    avgP: (() => { const r = rows.filter(everyday); return r.length ? Math.round(r.reduce((a, t) => a + t.mineP, 0) / r.length) : 0; })(),
     oneTimeP: rows.filter((t) => t.oneTime).reduce((a, t) => a + t.mineP, 0),
     subcategories,
     brands,
     platforms,
-    weekly: weeklyBuckets(rows.filter((t) => !t.oneTime).map((t) => ({ date: t.date, p: t.mineP })), period, today),
+    weekly: weeklyBuckets(rows.filter(everyday).map((t) => ({ date: t.date, p: t.mineP })), period, today),
   };
 }
 

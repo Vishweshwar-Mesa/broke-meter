@@ -50,6 +50,10 @@ export type BudgetLine = {
   runRateP: number;
   /** What's left per remaining day (0 when over or the month is over). */
   allowanceLeftP: number;
+  /** Regular spends in this line (merchant tagged "regular", e.g. a massage every few weeks). */
+  regularP?: number;
+  /** About how many more regular payments fit in what's left (from their average size); null when none. */
+  regularLeft?: number | null;
 };
 
 function status(spentP: number, limitP: number, paceP: number): LineStatus {
@@ -73,28 +77,48 @@ export function budgetMonth(model: Model, plan: BudgetPlan, month: string, today
   const byCat = new Map<string, number>();
   const byPay = new Map<PaymentType, number>();
   const byCatHabit = new Map<string, number>();
+  const byCatRegular = new Map<string, number>();
+  const add = (m: Map<string, number>, k: string, p: number) => m.set(k, (m.get(k) ?? 0) + p);
   for (const t of counted) {
-    if (!t.oneTime) byCatHabit.set(t.category || "other", (byCatHabit.get(t.category || "other") ?? 0) + t.mineP);
-    byCat.set(t.category || "other", (byCat.get(t.category || "other") ?? 0) + t.mineP);
+    const c = t.category || "other";
+    // One-time spends count against the month's total only, never a category line (owner, 7 Dec: an H&M one-off
+    // shouldn't blow the shopping line, but it does come out of the same ₹40,000).
+    // Payment-type limits are about the money's route, so one-time spends count there.
     byPay.set(paymentType(t.payment), (byPay.get(paymentType(t.payment)) ?? 0) + t.mineP);
+    if (t.oneTime) continue;
+    if (t.regular) add(byCatRegular, c, t.mineP);
+    else add(byCatHabit, c, t.mineP);
+    add(byCat, c, t.mineP);
   }
   const grossP = counted.reduce((a, t) => a + t.mineP, 0);
   const refunds = refundsP(model, { start, end });
   const spentP = grossP - refunds;
 
-  // Run-rate leaves one-time spends out (they're not a daily habit); spent/left keep them (owner, 1 Dec).
-  const line = (key: string, label: string, limitP: number, s: number, habitP = s): BudgetLine => {
+  // Run-rate leaves one-time and regular spends out (not a daily habit); spent/left keep them (owner, 1 + 7 Dec).
+  const line = (key: string, label: string, limitP: number, s: number, habitP = s, regularP = 0, visitP = 0): BudgetLine => {
     const paceP = Math.round(limitP * frac);
     const leftP = limitP - s;
     return {
       key, label, limitP, spentP: s, leftP, pct: limitP > 0 ? (s / limitP) * 100 : 0, paceP, status: status(s, limitP, paceP),
       runRateP: elapsed > 0 ? Math.round(habitP / elapsed) : 0,
       allowanceLeftP: daysLeft > 0 && leftP > 0 ? Math.round(leftP / daysLeft) : 0,
+      ...(regularP > 0 || visitP > 0 ? { regularP, regularLeft: visitP > 0 ? Math.max(0, Math.floor(leftP / visitP)) : null } : {}),
     };
+  };
+  // Average size of a regular payment per category, from this month and the 4 before (for "about N more left").
+  const visitFrom = monthStart(monthKey(new Date(Date.parse(start + "T00:00:00Z") - 4 * 31 * 86400000).toISOString().slice(0, 10)));
+  const visits = new Map<string, number[]>();
+  for (const t of model.txns) {
+    if (!t.regular || t.excluded || t.oneTime || !t.date || t.date < visitFrom || t.date > end || t.mineP <= 0) continue;
+    visits.set(t.category || "other", [...(visits.get(t.category || "other") ?? []), t.mineP]);
+  }
+  const visitP = (c: string) => {
+    const v = visits.get(c);
+    return v?.length ? Math.round(v.reduce((a, x) => a + x, 0) / v.length) : 0;
   };
   const categories = Object.entries(plan.categories)
     .filter(([, l]) => l > 0)
-    .map(([c, l]) => line(c, c, l, byCat.get(c) ?? 0, byCatHabit.get(c) ?? 0))
+    .map(([c, l]) => line(c, c, l, byCat.get(c) ?? 0, byCatHabit.get(c) ?? 0, byCatRegular.get(c) ?? 0, visitP(c)))
     .sort((a, b) => b.pct - a.pct);
   const unbudgetedP = [...byCat.entries()].filter(([c]) => !(plan.categories[c] > 0)).reduce((a, [, p]) => a + p, 0);
   const payments = (Object.entries(plan.payments) as Array<[PaymentType, number]>)
@@ -111,7 +135,9 @@ export function budgetMonth(model: Model, plan: BudgetPlan, month: string, today
   const limitsP = categories.reduce((a, c) => a + c.limitP, 0);
   const totalLimitP = limitsP > 0 ? limitsP : baseIncomeP > 0 ? Math.max(0, baseIncomeP - (goalP ?? 0)) : 0;
   const oneTimeP = counted.filter((t) => t.oneTime).reduce((a, t) => a + t.mineP, 0);
-  const total = line("total", "This month", totalLimitP, spentP, spentP - oneTimeP);
+  const regularP = counted.filter((t) => t.regular && !t.oneTime).reduce((a, t) => a + t.mineP, 0);
+  // The total keeps everything (one-time and regular come out of the same money); its pace is everyday only.
+  const total = line("total", "This month", totalLimitP, spentP, spentP - oneTimeP - regularP);
 
   return {
     month,
@@ -134,6 +160,9 @@ export function budgetMonth(model: Model, plan: BudgetPlan, month: string, today
     },
     refundsP: refunds,
     oneTimeP,
+    regularP,
+    /** Everyday spending (no one-time, no regular): what the daily pace is made of. */
+    everydayP: spentP - oneTimeP - regularP,
     // Only what the user set counts as a plan (income arriving alone doesn't make one).
     hasPlan: plan.expectedIncomeP !== null || plan.savingsGoalP !== null || plan.savingsGoalPct !== null || Object.values(plan.categories).some((v) => v > 0) || Object.values(plan.payments).some((v) => v > 0),
   };

@@ -6,6 +6,8 @@ import { z } from "zod";
 import { pushTitle } from "../brand";
 import { parseSheet } from "../model";
 import { applyWriteOffs } from "../writeoffs";
+import { applyOneTime } from "../oneTime";
+import { applyMerchantTags } from "../spendTags";
 import { evaluate, type NotifyPrefs } from "../notify";
 import { getBackend, type Backend } from "./backend";
 import { getEnv, type ServerEnv } from "./env";
@@ -140,7 +142,9 @@ export async function handleNotifyCheck(req: Request, d?: PushDeps): Promise<Res
     console.error(`notify check: read failed (${(e as { code?: string }).code ?? "error"})`);
     return errorJson(502, "upstream_read_failed");
   }
-  const model = applyWriteOffs(parseSheet(data, { userName: env.userName }), new Set(await store.writeOffs()));
+  // Same app-only flags as the dashboard, so budget alerts match what the Budget screen shows.
+  const [oneTimeIds, merchantTags] = await Promise.all([store.oneTime().catch(() => [] as string[]), store.merchantTags().catch(() => ({}))]);
+  const model = applyMerchantTags(applyOneTime(applyWriteOffs(parseSheet(data, { userName: env.userName }), new Set(await store.writeOffs())), new Set(oneTimeIds)), merchantTags);
   const at = now();
   const [prefs, ownEditRows] = await Promise.all([store.prefs(prefDefaults(env)), store.ownEditRows(at.getTime())]);
   // Ask the store only about the keys this run would produce.

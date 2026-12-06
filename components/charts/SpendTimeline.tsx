@@ -7,6 +7,7 @@
  * per day). Pure SVG, no chart library.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { everyday } from "@/lib/spendTags";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { CategoryDot, MoneyText, cx } from "@/components/ui/primitives";
 import { addDays, dateRange, diffDays, shortDate, type ISODate } from "@/lib/dates";
@@ -27,7 +28,7 @@ type Point = { start: ISODate; end: ISODate; p: number; txns: Txn[] };
 export function timelinePoints(model: Model, today: ISODate, days: number): Point[] {
   const from = addDays(today, -(days - 1));
   const step = days > 100 ? 7 : 1;
-  const counted = model.txns.filter((t) => !t.excluded && !t.oneTime && t.date && t.date >= from && t.date <= today && t.mineP > 0); // one-time spends stay out of the trend
+  const counted = model.txns.filter((t) => !t.excluded && everyday(t) && t.date && t.date >= from && t.date <= today && t.mineP > 0); // one-time spends stay out of the trend
   const out: Point[] = [];
   const all = dateRange(from, today);
   for (let i = 0; i < all.length; i += step) {

@@ -17,7 +17,7 @@ import { formatMoney } from "@/lib/money";
 
 /** Payment-type colours (category tokens, so they adapt to light/dark) and short legend labels. */
 const PAY_COLOR: Record<string, string> = {
-  upi: "var(--accent)",
+  upi: "color-mix(in srgb, var(--accent) 65%, white)",
   credit: "var(--cat-travel)",
   debit: "var(--cat-health)",
   card: "var(--cat-entertainment)",

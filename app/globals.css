@@ -3,10 +3,10 @@
 /* Design tokens (section 8). Components use these via Tailwind theme names; no raw hexes in components. */
 :root {
   /* "Quirky premium" (owner, 7 Dec): deep ink canvas, mint accent, violet glow, coral for broke. */
-  --canvas: #0b0b10;
-  --card: #15151d;
-  --raised: #1f1f2a;
-  --border: #2a2a36;
+  --canvas: #121219; /* lifted a touch (owner, 7 Dec: "too much dark") */
+  --card: #1c1c26;
+  --raised: #272733;
+  --border: #31313f;
   --text: #f4f2ff;
   --muted: #9a97ae;
   --accent: #4fd1a5; /* mint (owner, 7 Dec: "the older green was good") */
@@ -14,21 +14,22 @@
   --good: #4fd1a5;
   --bad: #ff6a5c; /* coral: the needle's "broke" end; spend up and "i owe" */
   --flag: #ffc14d; /* amber: flag / pending / unverified */
-  --hero-a: rgb(139 124 255 / 0.28);
-  --hero-b: rgb(79 209 165 / 0.14);
+  --hero-a: rgb(196 181 253 / 0.26);
+  --hero-b: rgb(147 225 200 / 0.16);
 
-  --cat-food-delivery: #ff9a62;
-  --cat-dining-out: #ffd166;
-  --cat-groceries: #7bd88f;
-  --cat-quick-commerce: #d4f06a;
-  --cat-travel: #6aa8ff;
-  --cat-transport: #8fb6ff;
-  --cat-shopping: #ff7ac6;
-  --cat-entertainment: #a98bff;
-  --cat-health: #4fd8e0;
-  --cat-personal-care: #ff8fb1;
-  --cat-subscriptions: #a6b4c8;
-  --cat-other: #7b7a8e;
+  /* Pastel categories (owner, 7 Dec: the pie was too vibrant). */
+  --cat-food-delivery: #f6b691;
+  --cat-dining-out: #f3d98f;
+  --cat-groceries: #a9dfb4;
+  --cat-quick-commerce: #d7e59e;
+  --cat-travel: #a3c4f7;
+  --cat-transport: #b6cbef;
+  --cat-shopping: #f2abcd;
+  --cat-entertainment: #c6b8f7;
+  --cat-health: #9bdbe0;
+  --cat-personal-care: #f4b8c6;
+  --cat-subscriptions: #c3cbd8;
+  --cat-other: #a9a8b8;
 
   color-scheme: dark;
 }
@@ -49,18 +50,18 @@
     --flag: #8a5a00;
     --hero-a: rgb(91 69 245 / 0.14);
     --hero-b: rgb(79 209 165 / 0.28);
-    --cat-food-delivery: #d9692a;
-    --cat-dining-out: #b8890f;
-    --cat-groceries: #3f8f4f;
-    --cat-quick-commerce: #7a8f10;
-    --cat-travel: #2f6fe0;
-    --cat-transport: #4f7fb8;
-    --cat-shopping: #c23f8a;
-    --cat-entertainment: #6d4fd6;
-    --cat-health: #14919c;
-    --cat-personal-care: #cc5276;
-    --cat-subscriptions: #5f7288;
-    --cat-other: #6b6a7a;
+    --cat-food-delivery: #e8935f;
+    --cat-dining-out: #d6ad3c;
+    --cat-groceries: #6db27c;
+    --cat-quick-commerce: #a3b54a;
+    --cat-travel: #6f9be6;
+    --cat-transport: #86a6cf;
+    --cat-shopping: #d97fb0;
+    --cat-entertainment: #9a86e0;
+    --cat-health: #5fb5bd;
+    --cat-personal-care: #de8aa0;
+    --cat-subscriptions: #8e9bad;
+    --cat-other: #9b9aa8;
     color-scheme: light;
   }
 }
@@ -78,18 +79,18 @@
   --flag: #8a5a00;
   --hero-a: rgb(91 69 245 / 0.14);
   --hero-b: rgb(79 209 165 / 0.28);
-  --cat-food-delivery: #d9692a;
-  --cat-dining-out: #b8890f;
-  --cat-groceries: #3f8f4f;
-  --cat-quick-commerce: #7a8f10;
-  --cat-travel: #2f6fe0;
-  --cat-transport: #4f7fb8;
-  --cat-shopping: #c23f8a;
-  --cat-entertainment: #6d4fd6;
-  --cat-health: #14919c;
-  --cat-personal-care: #cc5276;
-  --cat-subscriptions: #5f7288;
-  --cat-other: #6b6a7a;
+  --cat-food-delivery: #e8935f;
+  --cat-dining-out: #d6ad3c;
+  --cat-groceries: #6db27c;
+  --cat-quick-commerce: #a3b54a;
+  --cat-travel: #6f9be6;
+  --cat-transport: #86a6cf;
+  --cat-shopping: #d97fb0;
+  --cat-entertainment: #9a86e0;
+  --cat-health: #5fb5bd;
+  --cat-personal-care: #de8aa0;
+  --cat-subscriptions: #8e9bad;
+  --cat-other: #9b9aa8;
   color-scheme: light;
 }
 

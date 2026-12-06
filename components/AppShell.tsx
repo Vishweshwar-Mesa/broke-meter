@@ -357,6 +357,14 @@ function Shell() {
 
   const today = ready ? istDate(ready.now) : null;
   const periods = useMemo(() => (ready && today ? listPeriods(ready.model.txns, today) : []), [ready, today]);
+  // Keep the chosen period chip in view (horizontal only, never scrolls the page).
+  const periodRow = useRef<HTMLDivElement>(null);
+  const periodKey = periodId ?? "";
+  useEffect(() => {
+    const row = periodRow.current;
+    const on = row?.querySelector<HTMLElement>("[aria-selected=true]");
+    if (row && on) row.scrollTo({ left: Math.max(0, on.offsetLeft - row.clientWidth / 2 + on.clientWidth / 2), behavior: "smooth" });
+  }, [periodKey, tab]);
   const firstDate = useMemo(() => (ready ? ready.model.txns.reduce<string | null>((m, t) => (t.date && (!m || t.date < m) ? t.date : m), null) : null), [ready]);
   const period =
     periodId === "custom" && range && today
@@ -404,27 +412,35 @@ function Shell() {
         <PullToRefresh onRefresh={() => void doRefresh()} />
         {ready && (tab === "overview" || (tab === "insights" && sub !== "subs")) && period && (
           <div className="mt-2">
-            <label className="sr-only" htmlFor="period">
-              Period
-            </label>
-            <select
-              id="period"
-              value={periodId === "custom" ? "custom" : period.id}
-              onChange={(e) => {
-                const v = e.target.value;
-                if (v === "custom" && !range && today) setRange({ start: period.start < today ? period.start : addDays(today, -29), end: period.end < today ? period.end : today });
-                setPeriodId(v);
-              }}
-              className="min-h-[44px] rounded-full border border-border bg-card px-3 text-t14 text-text outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              {periods.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                  {p.partial ? " (partial)" : ""}
-                </option>
-              ))}
-              <option value="custom">{periodId === "custom" ? period.label : "Custom range…"}</option>
-            </select>
+            {/* Period chips (owner, 7 Dec: "the timeline drop down is not that great"): swipe across, tap one. */}
+            <div ref={periodRow} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none]" data-no-pull role="tablist" aria-label="Period">
+              {[...periods.slice(0, 1), ...periods.filter((p) => p.id === "last30"), ...periods.slice(1).filter((p) => p.id !== "last30"), { id: "custom", label: "Custom", start: "", end: "", partial: false }].map((p, i) => {
+                const on = (periodId === "custom" ? "custom" : period.id) === p.id;
+                const thisYear = today?.slice(0, 4);
+                const short =
+                  p.id === "custom" ? (periodId === "custom" ? period.label : "Custom…")
+                  : p.id === "last30" ? "Last 30 days"
+                  : i === 0 && p.partial ? "This month"
+                  : /^\d{4}-\d{2}$/.test(p.id) ? `${p.label.split(" ")[0]}${p.id.slice(0, 4) !== thisYear ? ` ’${p.id.slice(2, 4)}` : ""}`
+                  : p.label;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    aria-label={p.id === "custom" ? "Custom range" : p.label + (p.partial ? " so far" : "")}
+                    onClick={() => {
+                      if (p.id === "custom" && !range && today) setRange({ start: period.start < today ? period.start : addDays(today, -29), end: period.end < today ? period.end : today });
+                      setPeriodId(p.id);
+                    }}
+                    className={`min-h-[38px] shrink-0 rounded-full px-4 text-t13 font-semibold transition-colors active:scale-[0.97] ${on ? "bg-text text-canvas" : "bg-raised/70 text-muted"}`}
+                  >
+                    {short}
+                  </button>
+                );
+              })}
+            </div>
             {periodId === "custom" && range && today && (
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {(["start", "end"] as const).map((k) => (

@@ -219,3 +219,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
 }
+
+/* Voice command mic: a soft ring while listening. */
+@keyframes voice-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+  100% { box-shadow: 0 0 0 22px transparent; }
+}
+.voice-pulse { animation: voice-pulse 1.2s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .voice-pulse { animation: none; outline: 3px solid currentColor; } }

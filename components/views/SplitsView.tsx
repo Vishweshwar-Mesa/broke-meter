@@ -51,12 +51,17 @@ type RowWithSync = SplitRow & { sync: SyncState | null };
 
 type SplitsTab = "events" | "people" | "groups" | "activity";
 
-export function SplitsView({ data, refresh, initialView, initialSection }: { data: Loaded; refresh: () => Promise<unknown>; initialView?: SplitsTab; initialSection?: "owed" | "owe" }) {
+/** A voice/typed command for this screen (lib/voiceCommands.ts); `n` changes on every new command. */
+export type SplitsCommand =
+  | { n: number; kind: "split"; totalP: number | null; description: string; people: string[] }
+  | { n: number; kind: "settle"; person: string; amountP: number | null; direction: "they_paid" | "i_paid" };
+
+export function SplitsView({ data, refresh, initialView, initialSection, command, onCommandDone }: { data: Loaded; refresh: () => Promise<unknown>; initialView?: SplitsTab; initialSection?: "owed" | "owe"; command?: SplitsCommand | null; onCommandDone?: () => void }) {
   const { model, writes, graceMinutes, now } = data;
   const writesOn = writes.enabled;
   const toast = useToast();
   const [view, setView] = useState<SplitsTab>(initialView ?? "people");
-  const [editor, setEditor] = useState<null | { bill?: string; group?: Group; recurring?: Recurring }>(null);
+  const [editor, setEditor] = useState<null | { bill?: string; group?: Group; recurring?: Recurring; voice?: { totalP: number | null; description: string; people: string[] } }>(null);
   const [query, setQuery] = useState("");
   const [showSettledPeople, setShowSettledPeople] = useState(false);
   const [reminded, setReminded] = useState<Record<string, string>>({});
@@ -95,6 +100,31 @@ export function SplitsView({ data, refresh, initialView, initialSection }: { dat
   const syncOf = useCallback((r: SplitRow): RowWithSync => ({ ...r, sync: ev.recovery.rowState.get(r.row) ?? null }), [ev]);
 
   const byRow = useMemo(() => new Map(model.splits.map((s) => [s.row, s])), [model]);
+  // Voice commands open the normal editor / settle sheet pre-filled; saving still previews and confirms.
+  const handled = useRef(0);
+  useEffect(() => {
+    if (!command || handled.current === command.n) return;
+    handled.current = command.n;
+    onCommandDone?.(); // handled once; coming back to Splits later doesn't replay it
+    if (command.kind === "split") {
+      setEditor({ voice: { totalP: command.totalP, description: command.description, people: command.people } });
+      return;
+    }
+    const pb = people.find((x) => x.name.toLowerCase() === command.person.toLowerCase());
+    if (!pb) {
+      toast(`No open splits with ${command.person}.`, "error");
+      return;
+    }
+    const want = command.direction === "they_paid" ? "owed_to_me" : "i_owe";
+    const rows = pb.rows.map((r) => byRow.get(r)).filter((r): r is NonNullable<typeof r> => !!r && r.direction === want && r.outstandingP > 0 && !r.writtenOff);
+    if (!rows.length) {
+      setPersonKey(pb.key);
+      toast(command.direction === "they_paid" ? `${pb.name} doesn't owe you anything open.` : `You don't owe ${pb.name} anything open.`, "error");
+      return;
+    }
+    setSettle({ title: pb.name, rows: rows.map((r) => r.row), amountP: command.amountP ?? undefined, cur: curOf(pb.key) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [command?.n]);
   const eventOf = useCallback((row: number) => [...ev.owedToMe, ...ev.iOwe].find((e) => e.rows.some((r) => r.row === row)), [ev]);
   const t = ev.totals;
   const today = istDate(now);
@@ -472,7 +502,14 @@ export function SplitsView({ data, refresh, initialView, initialSection }: { dat
                 ? { title: `Repeating: ${editor.recurring.description}`, description: editor.recurring.description, totalP: editor.recurring.totalP, payer: editor.recurring.payer, split: editor.recurring.split }
                 : editor.group && !eb
                   ? { title: `New bill in ${editor.group.name}`, split: editor.group.defaultSplit }
-                  : undefined
+                  : editor.voice
+                    ? {
+                        title: "New split",
+                        description: editor.voice.description,
+                        totalP: editor.voice.totalP ?? undefined,
+                        split: { method: "equal", members: [{ name: data.userName, me: true, value: "" }, ...editor.voice.people.map((name) => ({ name, value: "" }))] },
+                      }
+                    : undefined
             }
             onSaved={async ({ key }) => {
               const gid = editor.recurring?.groupId ?? (eb ? undefined : editor.group?.id);

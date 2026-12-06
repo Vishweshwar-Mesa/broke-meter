@@ -5,7 +5,7 @@ import { G, prefersReducedMotion } from "@/components/motion/gsap";
 import { LONG_PRESS_MS, presets } from "@/lib/motion";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatCur } from "@/lib/currency";
-import { txnIdentity } from "@/lib/oneTime";
+import { countAsOf, saveCountAs, type CountAs } from "@/components/data/countAs";
 import { Badge, CategoryChip, CategoryDot, Chip, MoneyText, Switch, cx } from "@/components/ui/primitives";
 import { feedOrder } from "@/lib/aggregations";
 import { categoryLabel } from "@/lib/categories";
@@ -169,23 +169,7 @@ export function FeedView({
           onClose={() => setOpen(null)}
           sheetBased={!onEdit}
           onCountAs={canFlagOneTime && (!open.excluded || open.excluded === "family") && refresh ? async (next) => {
-            // Per row (one-time) and per merchant (regular / family) flags, kept consistent with the one choice shown.
-            const post = (body: unknown) => fetch("/api/onetime", { method: "POST", headers: { "Content-Type": "application/json", "x-broke-meter": "1" }, body: JSON.stringify(body) }).then((r) => r.ok).catch(() => false);
-            const id = txnIdentity(open);
-            const hasTag = open.family || open.regular;
-            const steps: unknown[] = [];
-            if (next === "one_time") {
-              if (open.family) steps.push({ merchant: open.merchant, kind: null });
-              steps.push({ ids: [id], undo: false });
-            } else if (next === "normal") {
-              if (open.oneTime) steps.push({ ids: [id], undo: true });
-              if (hasTag) steps.push({ merchant: open.merchant, kind: null });
-            } else {
-              if (!open.merchant.trim()) return false;
-              if (open.oneTime) steps.push({ ids: [id], undo: true });
-              steps.push({ merchant: open.merchant, kind: next });
-            }
-            for (const b of steps) if (!(await post(b))) return false;
+            if (!(await saveCountAs(open, next))) return false;
             setOpen(null);
             await refresh();
             return true;
@@ -302,8 +286,6 @@ function FeedRow({ t, onOpen, onPeek }: { t: Txn; onOpen: () => void; onPeek: (t
   );
 }
 
-type CountAs = "normal" | "one_time" | "regular" | "family";
-const countAsOf = (t: Txn): CountAs => (t.family ? "family" : t.oneTime ? "one_time" : t.regular ? "regular" : "normal");
 /** Notes without the machine time tags ("[time 12:00 transaction IST]", "[no time: …]"). */
 const plainNotes = (n: string) => n.replace(/\[(?:no )?time[^\]]*\]/gi, "").replace(/\s{2,}/g, " ").trim();
 

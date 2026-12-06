@@ -73,6 +73,16 @@ export const FAQS: Faq[] = [
     tags: "balance bank card dues calculate running same day order unknown",
   },
   {
+    id: "voice",
+    q: "Can I just say what I want?",
+    a: [
+      "Yes. Tap the mic at the top and say things like “Split 600 dinner with Priya and Meera”, “Priya paid me 300”, “Mark H&M as one-time”, “Set personal care budget to 6000” or “Show budget”. You can type instead.",
+      "There's no AI: Broke Meter understands these kinds of sentences and shows what it understood. Nothing changes until you tap Do it, and splits, payments and expenses open the usual form filled in for you to check and save.",
+      "If your browser has no voice input, tap the box and use your keyboard's mic.",
+    ],
+    tags: "voice speak say mic microphone dictate command talk speech assistant",
+  },
+  {
     id: "regular-family",
     q: "What are one-time, regular and family spends?",
     a: [

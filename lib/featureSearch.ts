@@ -7,7 +7,7 @@ import { FAQS } from "./help";
 
 export type FeatureAction =
   | { kind: "tab"; tab: "overview" | "feed" | "budget" | "balances" | "income" | "insights" | "splits"; sub?: "categories" | "trends" | "subs"; view?: "people" | "events" }
-  | { kind: "sheet"; sheet: "settings" | "notifications" | "flags" | "profile" | "pilot" }
+  | { kind: "sheet"; sheet: "settings" | "notifications" | "flags" | "profile" | "pilot" | "voice" }
   | { kind: "feedback"; type: FeedbackKind }
   | { kind: "href"; href: string }
   | { kind: "add_expense" }
@@ -34,6 +34,7 @@ export const FEATURES: Feature[] = [
   { id: "upload", title: "Upload a statement", where: "Your data", words: "import pdf csv excel bank statement upload file", action: { kind: "href", href: "/setup" }, only: ["app", "own_sheet"] },
   { id: "assistant", title: "Let an assistant fill it", where: "Your data", words: "instinct claude chatgpt gemini bot ai automatic email prompts setup sheet", action: { kind: "href", href: "/setup" }, only: ["app", "own_sheet"] },
   { id: "sheet", title: "Connect a Google Sheet", where: "Your data", words: "google sheet apps script connect link", action: { kind: "href", href: "/setup" }, only: ["app", "own_sheet"] },
+  { id: "voice", title: "Say a command", where: "Mic at the top", words: "voice speak say mic microphone dictate command talk speech", action: { kind: "sheet", sheet: "voice" } },
   { id: "tags", title: "One-time, regular or family", where: "Transactions → tap a payment", words: "one time one-off regular recurring family mom parent exclude not mine big payment massage budget average", action: { kind: "tab", tab: "feed" }, only: ["owner", "app", "own_sheet"] },
   { id: "review", title: "Needs attention", where: "Inbox", words: "flags problems review data quality check issues", action: { kind: "sheet", sheet: "flags" } },
   { id: "notifications", title: "Notifications", where: "Inbox", words: "alerts push bell reminders inbox", action: { kind: "sheet", sheet: "notifications" } },

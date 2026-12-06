@@ -35,7 +35,13 @@ import { SplitsView } from "@/components/views/SplitsView";
 import { InsightsView, type InsightsSub } from "@/components/views/InsightsView";
 import { BudgetView } from "@/components/views/BudgetView";
 import { budgetMonth } from "@/lib/budget";
-import { ExpenseSheet } from "@/components/account/ExpenseSheet";
+import { ExpenseSheet, type ExpensePrefill } from "@/components/account/ExpenseSheet";
+import { VoiceSheet } from "@/components/voice/VoiceSheet";
+import type { VoiceCommand, VoiceContext } from "@/lib/voiceCommands";
+import type { SplitsCommand } from "@/components/views/SplitsView";
+import { saveCountAs } from "@/components/data/countAs";
+import { formatMoney } from "@/lib/money";
+import { EMPTY_PLAN } from "@/lib/budget";
 import type { Txn } from "@/lib/model";
 import type { PaymentType } from "@/lib/payments";
 
@@ -94,13 +100,15 @@ function Shell() {
   const [feedPayType, setFeedPayType] = useState<PaymentType | null>(null);
   /** A transaction to open in the feed (from Flags). */
   const [feedOpenRow, setFeedOpenRow] = useState<number | null>(null);
-  const [sheet, setSheet] = useState<null | "notifications" | "settings" | "profile" | "pilot" | "feedback" | "unlock" | "search" | "menu">(null);
+  const [sheet, setSheet] = useState<null | "notifications" | "settings" | "profile" | "pilot" | "feedback" | "unlock" | "search" | "menu" | "voice">(null);
   const [feedbackKind, setFeedbackKind] = useState<FeedbackKind>("feedback");
   const [feedQuery, setFeedQuery] = useState<{ q: string; n: number }>({ q: "", n: 0 });
   /** The bell's inbox: alerts (notifications) or the to-review list (data that needs a check). */
   const [inboxView, setInboxView] = useState<"alerts" | "review">("alerts");
   /** App-mode accounts: add (null txn) or edit an expense. undefined = closed. */
   const [expense, setExpense] = useState<Txn | null | undefined>(undefined);
+  const [expensePrefill, setExpensePrefill] = useState<ExpensePrefill | undefined>(undefined);
+  const [splitsCmd, setSplitsCmd] = useState<SplitsCommand | null>(null);
   const [deep, setDeep] = useState<{ view?: "events" | "people"; section?: "owed" | "owe" }>({});
 
   // Deep links (?tab=…&view=…&section=…&sheet=flags), e.g. from push notifications.
@@ -243,6 +251,84 @@ function Shell() {
     },
     [go, setSub],
   );
+  // Voice / typed commands (lib/voiceCommands.ts). Each opens the normal pre-filled screen or saves after "Do it".
+  const canChange = !!ready && (audience === "owner" ? !!ready.account || ready.authenticated : audience === "app" || audience === "own_sheet");
+  const voiceCtx = useMemo<VoiceContext>(
+    () => ({
+      people: ready ? [...new Set(ready.model.splits.map((r) => r.name).filter(Boolean))] : [],
+      txns: ready ? ready.model.txns.filter((t) => t.excluded !== "transfer").map((t) => ({ row: t.row, date: t.date, merchant: t.merchant, amountP: t.amountP, category: t.category })) : [],
+    }),
+    [ready],
+  );
+  const runVoice = useCallback(
+    async (c: VoiceCommand): Promise<string | null> => {
+      if (!ready) return "Still loading.";
+      const viewOnly = "This is view-only. Sign in to make changes.";
+      switch (c.kind) {
+        case "open":
+          go(c.tab);
+          if (c.sub) setSub(c.sub);
+          return null;
+        case "search":
+          setFeedQuery({ q: c.query, n: Date.now() });
+          go("feed");
+          return null;
+        case "split":
+        case "settle":
+          if (audience === "demo") return viewOnly;
+          go("splits");
+          setDeep({});
+          setSplitsCmd(c.kind === "split" ? { n: Date.now(), kind: "split", totalP: c.totalP, description: c.description, people: c.people.map((x) => x.name) } : { n: Date.now(), kind: "settle", person: c.person, amountP: c.amountP, direction: c.direction });
+          return null;
+        case "add_expense":
+          if (ready.mode !== "app") return "Your expenses come from your Google Sheet, so add it there (or ask your assistant). Broke Meter never writes that tab.";
+          setExpensePrefill({ amount: String(c.amountP / 100), merchant: c.merchant, payType: c.payType ?? undefined });
+          setExpense(null);
+          return null;
+        case "change": {
+          const t = ready.model.txns.find((x) => x.row === c.row);
+          if (!t) return "That payment isn't there any more.";
+          if (ready.mode !== "app") {
+            // Sheet payments can't be edited here: open it so you can see it and fix it in the sheet.
+            setFeedOpenRow(t.row);
+            go("feed");
+            return null;
+          }
+          setExpensePrefill(c.field === "category" ? { category: c.category } : { amount: String(c.amountP! / 100) });
+          setExpense(t);
+          return null;
+        }
+        case "count_as": {
+          if (!canChange) return viewOnly;
+          const t = ready.model.txns.find((x) => x.row === c.row);
+          if (!t) return "That payment isn't there any more.";
+          if (!(await saveCountAs(t, c.as))) return "Couldn't save. Try again.";
+          await refresh();
+          toast(c.as === "one_time" ? "Marked one-time" : c.as === "normal" ? "Back to normal" : `Every ${t.merchant} payment is now ${c.as}`);
+          return null;
+        }
+        case "budget": {
+          if (!canChange) return viewOnly;
+          const plan = ready.budget ?? EMPTY_PLAN;
+          const categories = { ...plan.categories, [c.category]: c.limitP };
+          const r = await fetch("/api/budget", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json", "x-broke-meter": "1" },
+            body: JSON.stringify({ expectedIncomeP: plan.expectedIncomeP, savingsGoalP: plan.savingsGoalP, savingsGoalPct: plan.savingsGoalPct, categories, payments: plan.payments, reminders: plan.reminders }),
+          }).catch(() => null);
+          if (!r?.ok) return "Couldn't save the budget. Try again.";
+          await refresh();
+          const totalP = Object.values(categories).reduce((a, v) => a + v, 0);
+          toast(`Budget saved · total ${formatMoney(totalP)}`);
+          go("budget");
+          return null;
+        }
+        default:
+          return "Didn't understand that.";
+      }
+    },
+    [ready, audience, canChange, go, setSub, refresh, toast],
+  );
   const menuName = ready?.account?.name ?? (ready?.mode === "sheet" && !ready.shared ? ready.userName : ready?.mode === "demo" ? "Demo" : "Guest");
   const menuSub = audience === "owner" ? "Your Google Sheet" : audience === "own_sheet" ? "Your own Google Sheet" : audience === "app" ? (ready?.account?.email ?? "Your account") : ready?.shared ? "View-only link" : "Sample data";
   const openPage = (s: "profile" | "settings" | "pilot" | "feedback") => setTimeout(() => setSheet(s), 220); // after the menu slides out
@@ -294,6 +380,12 @@ function Shell() {
           </button>
           <div className="flex shrink-0 items-center">
             {refreshing && <span className="mr-1 text-t12 text-muted" role="status">Updating…</span>}
+            <IconButton label="Say a command" onClick={() => setSheet("voice")}>
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="11.5" rx="3" fill="none" stroke="currentColor" strokeWidth="2" />
+                <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </IconButton>
             <IconButton label="Search" onClick={() => setSheet("search")}>
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
                 <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -485,7 +577,7 @@ function Shell() {
             )}
             {tab === "income" && <IncomeView model={ready.model} today={today} isApp={ready.mode === "app"} refresh={refresh} />}
             {tab === "insights" && <InsightsView model={ready.model} period={period} today={today} sub={sub} onSub={setSub} />}
-            {tab === "splits" && <SplitsView data={ready} refresh={refresh} initialView={deep.view} initialSection={deep.section} />}
+            {tab === "splits" && <SplitsView data={ready} refresh={refresh} initialView={deep.view} initialSection={deep.section} command={splitsCmd} onCommandDone={() => setSplitsCmd(null)} />}
             {tab === "feed" && (
               <FeedView model={ready.model} category={feedCategory} onCategory={setFeedCategory} writesOn={ready.writes.enabled} userName={ready.userName} today={today} refresh={refresh} onEdit={ready.mode === "app" ? (t) => setExpense(t) : undefined} payType={feedPayType} onPayType={setFeedPayType} openRow={feedOpenRow} onOpened={() => setFeedOpenRow(null)} key={feedQuery.n} initialQuery={feedQuery.q} canFlagOneTime={audience === "owner" ? !!ready.account || ready.authenticated : audience === "app" || audience === "own_sheet"} />
             )}
@@ -505,7 +597,8 @@ function Shell() {
           </svg>
         </button>
       )}
-      {expense !== undefined && today && <ExpenseSheet today={today} txn={expense} onClose={() => setExpense(undefined)} onSaved={refresh} />}
+      {expense !== undefined && today && <ExpenseSheet today={today} txn={expense} prefill={expensePrefill} onClose={() => { setExpense(undefined); setExpensePrefill(undefined); }} onSaved={refresh} />}
+      <VoiceSheet open={sheet === "voice"} onClose={() => setSheet(null)} ctx={voiceCtx} onRun={runVoice} />
 
       <nav aria-label="Main" className="sticky bottom-0 z-20 grid grid-cols-4 border-t border-border bg-canvas" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         {MODULES.map((m) => {
@@ -561,7 +654,7 @@ function Shell() {
         }
         feedbackKind={feedbackKind}
         fx={ready?.fx ?? null}
-        open={sheet === "notifications" || sheet === "settings" || sheet === "profile" || sheet === "pilot" || sheet === "feedback"} mode={sheet === "notifications" || sheet === null || sheet === "unlock" || sheet === "search" || sheet === "menu" ? "inbox" : sheet} onMode={(m) => setSheet(m === "settings" ? "settings" : "notifications")} onClose={() => setSheet(null)} config={push} onConfig={setPush} account={ready?.account ?? null} dataMode={ready?.mode ?? "sheet"} ownerSheetLinked={ready?.ownerSheetLinked ?? true} />
+        open={sheet === "notifications" || sheet === "settings" || sheet === "profile" || sheet === "pilot" || sheet === "feedback"} mode={sheet === "notifications" || sheet === null || sheet === "unlock" || sheet === "search" || sheet === "menu" || sheet === "voice" ? "inbox" : sheet} onMode={(m) => setSheet(m === "settings" ? "settings" : "notifications")} onClose={() => setSheet(null)} config={push} onConfig={setPush} account={ready?.account ?? null} dataMode={ready?.mode ?? "sheet"} ownerSheetLinked={ready?.ownerSheetLinked ?? true} />
     </div>
   );
 }

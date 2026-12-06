@@ -4,11 +4,19 @@
  * have no browser pull-to-refresh, and the old version only listened on the header (whose title is a button,
  * which cancelled the pull). Now: at the top of the page, pull down anywhere and let go past the threshold.
  * Passive touch listeners only, so scrolling, taps, selects and swipes are never blocked. Ignored while a
- * sheet is open or when the pull starts in a form field.
+ * sheet or the menu is open, or when the pull starts in a form field.
  */
 import { useEffect, useRef } from "react";
 import { pullState, presets } from "@/lib/motion";
 import { G, prefersReducedMotion } from "./gsap";
+
+/**
+ * Only an OPEN sheet or menu blocks the pull. The side menu stays in the page when closed (it slides), marked
+ * aria-hidden; counting it as open is what broke pull-to-refresh on every screen (owner, 7 Dec).
+ */
+export function anOpenDialog(root: ParentNode = document): boolean {
+  return [...root.querySelectorAll("[role=dialog]")].some((d) => !d.closest("[aria-hidden=true], [inert]"));
+}
 
 export function PullToRefresh({ onRefresh }: { onRefresh: () => void }) {
   const indicator = useRef<HTMLDivElement>(null);
@@ -36,7 +44,7 @@ export function PullToRefresh({ onRefresh }: { onRefresh: () => void }) {
     };
     const onStart = (e: TouchEvent) => {
       const t = e.target as Element | null;
-      if (e.touches.length !== 1 || window.scrollY > 2 || document.querySelector("[role=dialog]") || t?.closest?.("input, select, textarea, [role=switch], [data-no-pull]")) {
+      if (e.touches.length !== 1 || window.scrollY > 2 || anOpenDialog() || t?.closest?.("input, select, textarea, [role=switch], [data-no-pull]")) {
         startY = null;
         return;
       }

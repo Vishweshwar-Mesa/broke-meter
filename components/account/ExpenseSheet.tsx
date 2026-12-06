@@ -1,4 +1,5 @@
 "use client";
+import { autoCategory } from "@/lib/importParse";
 import { CURRENCIES, parseForeign, type Cur } from "@/lib/currency";
 /** Add or edit an expense (accounts whose data lives in the app). Saves via /api/expenses; RLS keeps it to this account. */
 import { useState } from "react";
@@ -23,7 +24,10 @@ const SPEND_CATEGORIES = CATEGORIES.filter((c) => c !== TRANSFERS && c !== BROTH
 
 type Kind = "mine" | "transfer" | "not_mine";
 
-export function ExpenseSheet({ today, txn, onClose, onSaved }: { today: string; txn?: Txn | null; onClose: () => void; onSaved: () => Promise<unknown> }) {
+/** Values filled in from a voice/typed command; the form still has to be saved by hand. */
+export type ExpensePrefill = { amount?: string; merchant?: string; category?: string; payType?: string };
+
+export function ExpenseSheet({ today, txn, onClose, onSaved, prefill }: { today: string; txn?: Txn | null; onClose: () => void; onSaved: () => Promise<unknown>; prefill?: ExpensePrefill }) {
   const toast = useToast();
   const tag = txn ? parseTimeTag(txn.notes) : null;
   const [date, setDate] = useState(txn?.date ?? today);
@@ -31,10 +35,10 @@ export function ExpenseSheet({ today, txn, onClose, onSaved }: { today: string; 
   // day's ECB rate when shown.
   const foreignStart = txn?.fx ?? (txn?.amountRaw ? parseForeign(txn.amountRaw) : null);
   const [cur, setCur] = useState<Cur>(foreignStart?.cur ?? "INR");
-  const [amount, setAmount] = useState(txn ? (foreignStart ? String(foreignStart.minor / 100) : txn.amountRaw || String(txn.amountP / 100)) : "");
-  const [merchant, setMerchant] = useState(txn?.merchant ?? "");
-  const [category, setCategory] = useState(txn && SPEND_CATEGORIES.includes(txn.category as never) ? txn.category : "food & delivery");
-  const initialType = txn ? PAY_OPTIONS.find((o) => o.id === paymentType(txn.payment))?.value ?? "" : "UPI";
+  const [amount, setAmount] = useState(prefill?.amount ?? (txn ? (foreignStart ? String(foreignStart.minor / 100) : txn.amountRaw || String(txn.amountP / 100)) : ""));
+  const [merchant, setMerchant] = useState(prefill?.merchant ?? txn?.merchant ?? "");
+  const [category, setCategory] = useState(prefill?.category && SPEND_CATEGORIES.includes(prefill.category as never) ? prefill.category : txn && SPEND_CATEGORIES.includes(txn.category as never) ? txn.category : prefill?.merchant ? autoCategory(prefill.merchant) : "food & delivery");
+  const initialType = prefill?.payType ?? (txn ? PAY_OPTIONS.find((o) => o.id === paymentType(txn.payment))?.value ?? "" : "UPI");
   const [payType, setPayType] = useState(initialType);
   const [payWho, setPayWho] = useState(() => (txn ? txn.payment.replace(/\b(upi|credit card|debit card|cash|net banking)\b/gi, "").replace(/\s+/g, " ").trim() : ""));
   const payment = [payWho.trim(), payType].filter(Boolean).join(" ");

@@ -5,21 +5,25 @@
  * sheet mid-edit: it waits until no dialog is open.
  */
 import { useCallback, useEffect } from "react";
+import { anOpenDialog } from "@/components/motion/PullToRefresh";
 
 const MINE = process.env.BM_BUILD_ID ?? "";
 
 export function useSelfUpdate() {
   const check = useCallback(async () => {
-    if (!MINE) return;
+    // Dev: next.config is evaluated per process, so ids differ and the page would reload in a loop.
+    if (!MINE || process.env.NODE_ENV !== "production") return;
     try {
       const r = await fetch("/api/version", { cache: "no-store" });
       const { build } = (await r.json()) as { build?: string };
       if (!build || build === MINE) return;
       const reload = () => window.location.reload();
-      if (!document.querySelector("[role=dialog]")) reload();
+      // Only an OPEN sheet waits: the side menu is always in the page (closed = inert), and counting it
+      // meant an update could wait forever (same cause as the pull-to-refresh bug, 7 Dec).
+      if (!anOpenDialog()) reload();
       else {
         const t = setInterval(() => {
-          if (!document.querySelector("[role=dialog]")) {
+          if (!anOpenDialog()) {
             clearInterval(t);
             reload();
           }

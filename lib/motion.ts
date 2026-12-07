@@ -190,7 +190,8 @@ export const presets = {
 
   /** Toast in from the top safe area. */
   toastIn(gsap: G, el: Element) {
-    gsap.from(el, { y: -24, opacity: 0, duration: DUR.base, ease: EASE.expo });
+    // fromTo (not from): if this runs twice, from() would take the half-faded state as the end.
+    gsap.fromTo(el, { y: -24, opacity: 0 }, { y: 0, opacity: 1, duration: DUR.base, ease: EASE.expo });
   },
 
   /** 409 conflict: shake the row once (x ±6px). */

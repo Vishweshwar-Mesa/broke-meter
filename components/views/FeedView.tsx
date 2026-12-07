@@ -5,7 +5,8 @@ import { G, prefersReducedMotion } from "@/components/motion/gsap";
 import { LONG_PRESS_MS, presets } from "@/lib/motion";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatCur } from "@/lib/currency";
-import { countAsOf, saveCountAs, type CountAs } from "@/components/data/countAs";
+import { afterCountAs, COUNT_AS_LABEL, countAsOf, saveCountAs, type CountAs } from "@/components/data/countAs";
+import { useToast } from "@/components/ui/Toast";
 import { Avatar, Badge, CategoryChip, CategoryDot, Chip, MoneyText, Switch, cx } from "@/components/ui/primitives";
 import { categoryColorKey } from "@/lib/categories";
 import { feedOrder } from "@/lib/aggregations";
@@ -55,6 +56,7 @@ export function FeedView({
   today?: string;
   refresh?: () => Promise<unknown>;
 }) {
+  const toast = useToast();
   const [splitTxn, setSplitTxn] = useState<Txn | null>(null);
   const people = useMemo(() => buildPeople(model.splits, userName), [model, userName]);
   const links = useMemo(() => linkSplits(model), [model]);
@@ -179,9 +181,19 @@ export function FeedView({
           onClose={() => setOpen(null)}
           sheetBased={!onEdit}
           onCountAs={canFlagOneTime && (!open.excluded || open.excluded === "family") && refresh ? async (next) => {
-            if (!(await saveCountAs(open, next))) return false;
+            const t = open;
+            const before = countAsOf(t);
+            if (!(await saveCountAs(t, next))) return false;
             setOpen(null);
             await refresh();
+            const perMerchant = next === "regular" || next === "family" || before === "regular" || before === "family";
+            toast(`${perMerchant && t.merchant ? `Every ${t.merchant} payment` : t.merchant || "Payment"} now counts as ${COUNT_AS_LABEL[next]}`, "default", {
+              label: "Undo",
+              run: () => void saveCountAs(afterCountAs(t, next), before).then((ok) => {
+                if (ok) void refresh?.();
+                else toast("Couldn't undo. Change it on the payment again.", "error");
+              }),
+            });
             return true;
           } : undefined}
           onEdit={

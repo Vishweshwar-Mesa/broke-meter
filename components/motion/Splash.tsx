@@ -61,6 +61,8 @@ export function Splash({ ready }: { ready: boolean }) {
     const leave = () => {
       if (!root.current) return setShow(false);
       gsap.to(root.current, { opacity: 0, scale: 1.03, duration: 0.35, ease: "power2.in", onComplete: () => setShow(false) });
+      // Fail-safe: if animation frames are paused (background tab, low-power mode), still get out of the way.
+      setTimeout(() => setShow(false), 700);
     };
     if (ready && animDone) {
       leave();

@@ -8,7 +8,7 @@ balances, in seconds.
 - **Demo video (7.5 min, voiceover + subtitles):** https://drive.google.com/file/d/15_0estsqSx7KFpvt0mX_5C6WYl3V6z5j/view
 - **Build overview (Google Doc):** https://docs.google.com/document/d/1riYTpdSwaUy-M2gd58xir6cxSLjYSLc37l3sRANNHR0/edit
 - **Evals report card:** [docs/EVALS.md](docs/EVALS.md): **824 / 824 passed, 0 critical failures**
-- **Tests:** 605 unit tests (`npm test`)
+- **Tests:** 620 unit tests (`npm test`)
 
 > This public repository is a clean copy of the private one: real names, account endings and private notes were
 > replaced with sample values. The code and tests are otherwise identical.
@@ -87,7 +87,7 @@ uncertain rows ticked; same-day balance ordering and not-mine purchases are neve
   types per condition: deep valid, deep invalid, boundary high, boundary low, garbage). Cases were written by maker
   agents (Claude Opus) and reviewed by a different checker model (Claude Sonnet); bugs they found were fixed and
   pinned. A critical failure fails the build. Report card: [docs/EVALS.md](docs/EVALS.md).
-- 605 unit tests across parsing, money rules, balances, budgets, splits, currencies, security and access.
+- 620 unit tests across parsing, money rules, balances, budgets, splits, currencies, security and access.
 
 ## Run it locally (sample data, no accounts needed)
 
@@ -98,7 +98,7 @@ WRITES_ENABLED=true
 DASHBOARD_PASSCODE=2468
 SESSION_SECRET=$(openssl rand -hex 32)" > .env.local
 npm run dev        # http://localhost:3000
-npm test           # 605 tests + the eval report card
+npm test           # 620 tests + the eval report card
 ```
 
 Connecting a real sheet, accounts and push notifications: [docs/SETUP.md](docs/SETUP.md).

@@ -40,7 +40,8 @@ import { ExpenseSheet, type ExpensePrefill } from "@/components/account/ExpenseS
 import { VoiceSheet } from "@/components/voice/VoiceSheet";
 import type { VoiceCommand, VoiceContext } from "@/lib/voiceCommands";
 import type { SplitsCommand } from "@/components/views/SplitsView";
-import { saveCountAs } from "@/components/data/countAs";
+import { afterCountAs, countAsOf, saveCountAs } from "@/components/data/countAs";
+import { pushLayer } from "@/components/ui/backStack";
 import { formatMoney } from "@/lib/money";
 import { EMPTY_PLAN } from "@/lib/budget";
 import type { Txn } from "@/lib/model";
@@ -90,7 +91,7 @@ function Shell() {
     setSubState(s);
     try {
       localStorage.setItem(SUB_KEY, s);
-      window.history.replaceState(null, "", `/?tab=insights&section=${s}`);
+      window.history.replaceState(window.history.state, "", `/?tab=insights&section=${s}`);
     } catch {
       /* storage unavailable */
     }
@@ -175,11 +176,29 @@ function Shell() {
     }
   }, [push]);
   const captureTab = useFlip({ targets: "[data-tab-indicator]" });
+  const tabLayer = useRef<(() => void) | null>(null);
+  /** Back pressed on another tab: to Overview (its history entry is already gone). */
+  const backHome = useCallback(() => {
+    tabLayer.current = null;
+    setTab("overview");
+    try {
+      window.history.replaceState(window.history.state, "", "/");
+    } catch {
+      /* ignore */
+    }
+    window.scrollTo({ top: 0 });
+  }, []);
   const go = useCallback((t: Tab) => {
     captureTab("[data-tab-indicator]"); // the active-tab indicator glides to the new tab (Flip)
+    if (t !== "overview" && !tabLayer.current) tabLayer.current = pushLayer(backHome);
+    else if (t === "overview" && tabLayer.current) {
+      const release = tabLayer.current;
+      tabLayer.current = null;
+      release();
+    }
     setTab(t);
     try {
-      window.history.replaceState(null, "", t === "overview" ? "/" : `/?tab=${t}`);
+      window.history.replaceState(window.history.state, "", t === "overview" ? "/" : `/?tab=${t}`); // keep the back-stack tag
     } catch {
       /* ignore */
     }
@@ -205,6 +224,34 @@ function Shell() {
     },
     [go, setSub, tab],
   );
+
+  // Offline (UX, 7 Dec): say so instead of failing quietly, and refresh by itself when the connection is back.
+  const [offline, setOffline] = useState(false);
+  const refreshRef = useRef(refresh);
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
+  useEffect(() => {
+    const update = () => setOffline(!navigator.onLine);
+    const back = () => {
+      setOffline(false);
+      void refreshRef.current();
+    };
+    update();
+    window.addEventListener("offline", update);
+    window.addEventListener("online", back);
+    return () => {
+      window.removeEventListener("offline", update);
+      window.removeEventListener("online", back);
+    };
+  }, []);
+
+  // Back from any other tab goes to Overview first (one history entry while away from it; added in go() so it
+  // sits under any sheet opened at the same time), then leaves the app. A deep link (?tab=…) gets one on open.
+  useEffect(() => {
+    if (tab !== "overview" && !tabLayer.current) tabLayer.current = pushLayer(backHome);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on first open
+  }, []);
 
   const hasData = state.status === "ready";
   const doRefresh = useCallback(async () => {
@@ -303,9 +350,16 @@ function Shell() {
           if (!canChange) return viewOnly;
           const t = ready.model.txns.find((x) => x.row === c.row);
           if (!t) return "That payment isn't there any more.";
+          const before = countAsOf(t);
           if (!(await saveCountAs(t, c.as))) return "Couldn't save. Try again.";
           await refresh();
-          toast(c.as === "one_time" ? "Marked one-time" : c.as === "normal" ? "Back to normal" : `Every ${t.merchant} payment is now ${c.as}`);
+          toast(c.as === "one_time" ? "Marked one-time" : c.as === "normal" ? "Back to normal" : `Every ${t.merchant} payment is now ${c.as}`, "default", {
+            label: "Undo",
+            run: () => void saveCountAs(afterCountAs(t, c.as), before).then((ok) => {
+              if (ok) void refresh();
+              else toast("Couldn't undo. Change it on the payment.", "error");
+            }),
+          });
           return null;
         }
         case "budget": {
@@ -385,11 +439,11 @@ function Shell() {
           <button type="button" aria-label={tab === "overview" ? "Refresh" : "Home"} className="min-w-0 text-left" onClick={() => (tab !== "overview" ? openModule("expenses") : window.scrollY > 2 ? window.scrollTo({ top: 0, behavior: "smooth" }) : void doRefresh())}>
             <h1 className="font-display truncate text-t24 font-bold leading-tight tracking-[-0.035em]">{BRAND.name}</h1>
             <p className="truncate text-t12 text-muted">
-              {BRAND.subtitle} · {refreshing ? "Updating…" : ready ? `Updated ${timeFmt.format(new Date(ready.fetchedAt))} · ${tab === "overview" ? "tap to refresh" : "tap for home"}` : state.status === "error" ? "Not connected" : "Loading…"}
+              {/* Short status line (UX, 7 Dec): pull down anywhere to refresh, so no "tap to…" hints. */}
+              {refreshing ? "Updating…" : ready ? `Updated ${timeFmt.format(new Date(ready.fetchedAt))}` : state.status === "error" ? "Not connected" : "Loading…"}
             </p>
           </button>
           <div className="flex shrink-0 items-center">
-            {refreshing && <span className="mr-1 text-t12 text-muted" role="status">Updating…</span>}
             <IconButton label="Search" onClick={() => setSheet("search")}>
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
                 <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -463,6 +517,12 @@ function Shell() {
       </header>
 
       <main className={`flex flex-1 flex-col gap-3 px-4 pt-4 ${ready?.mode === "app" ? "pb-28" : "pb-4"}`}>
+        {offline && (
+          <Banner tone="flag">
+            <span className="block text-text">You&apos;re offline</span>
+            <span className="block text-t12">Showing what was last loaded. It updates by itself when you&apos;re back online.</span>
+          </Banner>
+        )}
         {ready?.mode === "demo" ? (
           <Banner tone="muted">
             <span className="flex items-center justify-between gap-3">
@@ -554,6 +614,21 @@ function Shell() {
                 }}
                 budgetLeft={budgetNow}
                 onBudget={() => go("budget")}
+                onOpenTxn={(row) => {
+                  setFeedCategory(null);
+                  setFeedPayType(null);
+                  setFeedOpenRow(row);
+                  go("feed");
+                }}
+                onSplits={(section) => {
+                  setDeep({ view: "people", section });
+                  go("splits");
+                }}
+                onAllPayments={() => {
+                  setFeedCategory(null);
+                  setFeedPayType(null);
+                  go("feed");
+                }}
                 onPaymentType={(t) => {
                   setFeedPayType(t);
                   setFeedCategory(null);

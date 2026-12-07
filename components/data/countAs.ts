@@ -31,3 +31,13 @@ export async function saveCountAs(t: Txn, next: CountAs): Promise<boolean> {
   for (const b of steps) if (!(await post(b))) return false;
   return true;
 }
+
+/** The payment as it stands after `next` was saved (so Undo can save the old choice back). */
+export function afterCountAs(t: Txn, next: CountAs): Txn {
+  if (next === "one_time") return { ...t, oneTime: true, family: false };
+  if (next === "normal") return { ...t, oneTime: false, regular: false, family: false };
+  if (next === "regular") return { ...t, oneTime: false, regular: true, family: false };
+  return { ...t, oneTime: false, regular: false, family: true };
+}
+
+export const COUNT_AS_LABEL: Record<CountAs, string> = { normal: "normal", one_time: "one-time", regular: "regular", family: "family" };

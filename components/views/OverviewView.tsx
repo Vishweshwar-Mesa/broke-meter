@@ -36,6 +36,9 @@ export function OverviewView({
   onPaymentType,
   budgetLeft,
   onBudget,
+  onOpenTxn,
+  onSplits,
+  onAllPayments,
 }: {
   model: Model;
   period: Period;
@@ -46,6 +49,10 @@ export function OverviewView({
   /** This month's budget status (null = no budget yet). */
   budgetLeft?: { leftP: number; limitP: number; perDayP: number; status: string } | null;
   onBudget?: () => void;
+  /** Every tile leads somewhere (UX, 7 Dec): a payment, the splits lists, the feed. */
+  onOpenTxn?: (row: number) => void;
+  onSplits?: (section: "owed" | "owe") => void;
+  onAllPayments?: () => void;
 }) {
   const o = useMemo(() => overview(model, period, today), [model, period, today]);
   // Averages leave one-time and regular spends out (owner, 1 + 7 Dec); the hero total keeps them.
@@ -76,6 +83,10 @@ export function OverviewView({
   const heatIdx = Math.max(0, months.findIndex((m) => m.id === (heatId ?? followId)));
   const heatMonth = months[heatIdx];
   const heatCells = useMemo(() => (heatMonth ? heatmapFor(model, heatMonth, today) : []), [model, heatMonth, today]);
+  // Tap a day on the heatmap to see what was paid that day (UX, 7 Dec).
+  const [day, setDay] = useState<string | null>(null);
+  useEffect(() => setDay(null), [heatMonth?.id]);
+  const dayRows = useMemo(() => (day ? model.txns.filter((t) => t.date === day && !t.excluded && t.mineP > 0).sort((a, b) => b.mineP - a.mineP) : []), [model, day]);
   const top = showAll ? o.categories : o.categories.slice(0, 5);
   const more = o.categories.length - 5;
   const down = o.deltaP < 0;
@@ -160,10 +171,10 @@ export function OverviewView({
             </div>
           </Tile>
         )}
-        <Tile label="Owed to me" tone="accent" value={formatMoney(o.stats.owedToMeP)} sub="Outstanding, all time" />
-        <Tile label="I owe" tone="bad" value={formatMoney(o.stats.iOweP)} sub="Outstanding, all time" />
-        <Tile label="Biggest spend" value={o.stats.biggest ? formatMoney(o.stats.biggest.p) : "—"} sub={o.stats.biggest ? `${o.stats.biggest.merchant}${o.stats.biggest.date ? ` · ${shortDate(o.stats.biggest.date)}` : ""}` : undefined} />
-        <Tile label="Payments" value={String(o.stats.count)} sub="In this period" />
+        <Tile label="Owed to me" tone="accent" value={formatMoney(o.stats.owedToMeP)} sub="Outstanding, all time" onClick={onSplits && (() => onSplits("owed"))} />
+        <Tile label="I owe" tone="bad" value={formatMoney(o.stats.iOweP)} sub="Outstanding, all time" onClick={onSplits && (() => onSplits("owe"))} />
+        <Tile label="Biggest spend" value={o.stats.biggest ? formatMoney(o.stats.biggest.p) : "—"} sub={o.stats.biggest ? `${o.stats.biggest.merchant}${o.stats.biggest.date ? ` · ${shortDate(o.stats.biggest.date)}` : ""}` : undefined} onClick={o.stats.biggest && onOpenTxn ? () => onOpenTxn(o.stats.biggest!.row) : undefined} />
+        <Tile label="Payments" value={String(o.stats.count)} sub="In this period · see all" onClick={onAllPayments} />
       </div>
       {o.stats.iOweNotIncludedP > 0 && (
         <p className="px-1 text-t13 text-muted">
@@ -171,7 +182,7 @@ export function OverviewView({
         </p>
       )}
 
-      <SpecialSpends o={o} />
+      <SpecialSpends o={o} onOpen={onOpenTxn} />
 
       <Card title="By category">
         {o.categories.length === 0 ? (
@@ -260,27 +271,65 @@ export function OverviewView({
           )
         }
       >
-        {heatMonth ? <Heatmap cells={heatCells} label={heatMonth.label} /> : <p className="text-t13 text-muted">No dated spending yet.</p>}
+        {heatMonth ? (
+          <>
+            <Heatmap cells={heatCells} label={heatMonth.label} selected={day} onDay={(d) => setDay((x) => (x === d ? null : d))} />
+            {day ? (
+              <div className="mt-3 border-t border-border pt-2">
+                <p className="flex items-center justify-between text-t13">
+                  <span className="font-semibold">{shortDate(day)}</span>
+                  <MoneyText p={dayRows.reduce((a, t) => a + t.mineP, 0)} className="text-muted" />
+                </p>
+                {dayRows.length ? (
+                  <TxnMiniList rows={dayRows} amount={(t) => t.mineP} onOpen={onOpenTxn} />
+                ) : (
+                  <p className="py-2 text-t13 text-muted">Nothing spent this day.</p>
+                )}
+              </div>
+            ) : (
+              <p className="mt-2 text-center text-t12 text-muted">Tap a day to see what you paid</p>
+            )}
+          </>
+        ) : (
+          <p className="text-t13 text-muted">No dated spending yet.</p>
+        )}
       </Card>
     </div>
   );
 }
 
-function TxnMiniList({ rows, amount }: { rows: Txn[]; amount: (t: Txn) => number }) {
+function TxnMiniList({ rows, amount, onOpen }: { rows: Txn[]; amount: (t: Txn) => number; onOpen?: (row: number) => void }) {
   return (
     <>
       <ul className="text-t14">
-        {rows.slice(0, 8).map((t) => (
-          <li key={t.row} className="flex min-h-[44px] items-center justify-between gap-3 border-t border-border py-1.5 first:border-t-0">
-            <span className="min-w-0">
-              <span className="block truncate">{t.merchant || "Transaction"}</span>
-              <span className="block text-t12 text-muted">
-                {t.date ? shortDate(t.date) : "No date"} · {t.category || "other"}
+        {rows.slice(0, 8).map((t) => {
+          const body = (
+            <>
+              <span className="min-w-0">
+                <span className="block truncate">{t.merchant || "Transaction"}</span>
+                <span className="block text-t12 text-muted">
+                  {t.date ? shortDate(t.date) : "No date"} · {t.category || "other"}
+                </span>
               </span>
-            </span>
-            <MoneyText p={amount(t)} className="shrink-0" />
-          </li>
-        ))}
+              <span className="flex shrink-0 items-center gap-1">
+                <MoneyText p={amount(t)} />
+                {onOpen && <span aria-hidden="true" className="text-muted">›</span>}
+              </span>
+            </>
+          );
+          const cls = "flex min-h-[44px] w-full items-center justify-between gap-3 py-1.5 text-left";
+          return (
+            <li key={t.row} className="border-t border-border first:border-t-0">
+              {onOpen ? (
+                <button type="button" onClick={() => onOpen(t.row)} className={cx(cls, "active:opacity-70")}>
+                  {body}
+                </button>
+              ) : (
+                <div className={cls}>{body}</div>
+              )}
+            </li>
+          );
+        })}
       </ul>
       {rows.length > 8 && <p className="pt-1 text-t12 text-muted">and {rows.length - 8} more</p>}
     </>
@@ -290,7 +339,10 @@ function TxnMiniList({ rows, amount }: { rows: Txn[]; amount: (t: Txn) => number
 function Tile({ label, value, sub, tone = "default", wide, onClick, children }: { label: string; value: string; sub?: string; tone?: "default" | "accent" | "bad" | "flag"; wide?: boolean; onClick?: () => void; children?: React.ReactNode }) {
   const body = (
     <>
-      <span className="block text-t12 text-muted">{label}</span>
+      <span className="flex items-center justify-between text-t12 text-muted">
+        {label}
+        {onClick && <span aria-hidden="true">›</span>}
+      </span>
       <span className={cx("money-hero mt-1 block text-t24 leading-tight", tone === "accent" && "text-accent", tone === "bad" && "text-bad", tone === "flag" && "text-flag")}>{value}</span>
       {sub && <span className="mt-0.5 block truncate text-t12 text-muted">{sub}</span>}
       {children}
@@ -307,7 +359,7 @@ function Tile({ label, value, sub, tone = "default", wide, onClick, children }: 
 }
 
 /** One-time, regular and family spends in one calm card with a switch, instead of three stacked lists. */
-function SpecialSpends({ o }: { o: ReturnType<typeof overview> }) {
+function SpecialSpends({ o, onOpen }: { o: ReturnType<typeof overview>; onOpen?: (row: number) => void }) {
   const kinds = [
     { id: "one_time", label: "One-time", p: o.oneTimeP, rows: o.oneTime, amount: (t: Txn) => t.mineP, note: "Counts against your total budget, not a category. Left out of your daily average." },
     { id: "regular", label: "Regular", p: o.regularP, rows: o.regular, amount: (t: Txn) => t.mineP, note: "Big spends that keep coming back. In your budget, left out of your daily average." },
@@ -327,7 +379,7 @@ function SpecialSpends({ o }: { o: ReturnType<typeof overview> }) {
         ))}
       </div>
       <p className="mt-3 text-t12 text-muted">{k.note}</p>
-      <TxnMiniList rows={k.rows} amount={k.amount} />
+      <TxnMiniList rows={k.rows} amount={k.amount} onOpen={onOpen} />
     </Card>
   );
 }

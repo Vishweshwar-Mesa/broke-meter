@@ -7,10 +7,11 @@ import { formatMoney } from "@/lib/money";
 const MIX = ["", "25%", "45%", "70%", "100%"];
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
-export function Heatmap({ cells, label }: { cells: HeatCell[]; label: string }) {
+/** With `onDay`, each day of the period is a button (tap to see that day's payments). */
+export function Heatmap({ cells, label, selected, onDay }: { cells: HeatCell[]; label: string; selected?: string | null; onDay?: (date: string) => void }) {
   return (
     <div className="mx-auto max-w-[360px]">
-      <div className="grid grid-cols-7 gap-1.5" role="img" aria-label={`Daily spend heatmap for ${label}; the list below has each day's amount`}>
+      <div className="grid grid-cols-7 gap-1.5" role={onDay ? "group" : "img"} aria-label={`Daily spend heatmap for ${label}${onDay ? "; tap a day for its payments" : "; the list below has each day's amount"}`}>
         {DAYS.map((d, i) => (
           <span key={i} aria-hidden="true" className="text-center text-t11 text-muted">
             {d}
@@ -20,11 +21,14 @@ export function Heatmap({ cells, label }: { cells: HeatCell[]; label: string }) 
           const day = Number(c.date.slice(8));
           const inMonth = c.inPeriod || c.date.slice(0, 7) === cells.find((x) => x.inPeriod)?.date.slice(0, 7);
           return (
-            <span
+            <Cell
               key={c.date}
+              onClick={onDay && c.inPeriod ? () => onDay(c.date) : undefined}
+              aria-label={onDay && c.inPeriod ? `${shortDate(c.date)}: ${formatMoney(c.p)}` : undefined}
+              aria-pressed={onDay && c.inPeriod ? selected === c.date : undefined}
               data-heat-cell
               title={c.inPeriod ? `${shortDate(c.date)}: ${formatMoney(c.p)}` : undefined}
-              className="flex aspect-square items-center justify-center rounded-[6px] text-t11 font-medium tabular-nums"
+              className={`flex aspect-square items-center justify-center rounded-[6px] text-t11 font-medium tabular-nums transition-transform ${onDay && c.inPeriod ? "active:scale-90" : ""} ${selected === c.date ? "ring-2 ring-text ring-offset-1 ring-offset-card" : ""}`}
               style={{
                 background: !c.inPeriod ? "transparent" : c.level === 0 ? "var(--raised)" : `color-mix(in oklab, var(--accent) ${MIX[c.level]}, var(--raised))`,
                 border: c.inPeriod ? undefined : "1px dashed var(--border)",
@@ -33,7 +37,7 @@ export function Heatmap({ cells, label }: { cells: HeatCell[]; label: string }) 
               }}
             >
               {inMonth || c.inPeriod ? day : ""}
-            </span>
+            </Cell>
           );
         })}
       </div>
@@ -53,5 +57,16 @@ export function Heatmap({ cells, label }: { cells: HeatCell[]; label: string }) 
         ))}
       </ul>
     </div>
+  );
+}
+
+/** A day cell: a button when it can be tapped, otherwise a plain span. */
+function Cell({ onClick, children, ...rest }: React.HTMLAttributes<HTMLElement> & { onClick?: () => void; "aria-pressed"?: boolean }) {
+  return onClick ? (
+    <button type="button" onClick={onClick} {...rest}>
+      {children}
+    </button>
+  ) : (
+    <span {...rest}>{children}</span>
   );
 }

@@ -1,11 +1,13 @@
 "use client";
 /** The profile button's menu: slides in from the right with every page (profile, settings, help, feedback). */
 import { useEffect, useRef } from "react";
+import { useBackToClose } from "./backStack";
 
 export type MenuItem = { id: string; label: string; hint?: string; icon: string; onSelect: () => void };
 
 export function SideMenu({ open, onClose, name, sub, initials, items }: { open: boolean; onClose: () => void; name: string; sub: string; initials: string; items: MenuItem[][] }) {
   const panel = useRef<HTMLDivElement>(null);
+  useBackToClose(open, onClose);
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;

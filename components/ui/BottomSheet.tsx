@@ -5,11 +5,12 @@
  * button and the backdrop also close it. Focus moves in on open (unless a field already took it), stays
  * inside while open (Tab wraps), and is restored on close. iOS: the page behind is locked with
  * position:fixed (overflow:hidden alone is ignored), and the sheet shrinks above the on-screen keyboard
- * (visualViewport), so Save buttons stay reachable while typing.
+ * (visualViewport), so Save buttons stay reachable while typing. The back gesture closes it (backStack).
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { presets, sheetDismiss } from "@/lib/motion";
 import { G, loadPlugins, prefersReducedMotion } from "@/components/motion/gsap";
+import { useBackToClose } from "./backStack";
 
 type DraggableT = { create: (t: Element, v: Record<string, unknown>) => Array<{ kill: () => void }> };
 type InertiaT = { track: (t: Element, p: string) => void; untrack: (t: Element) => void; getVelocity: (t: Element, p: string) => number };
@@ -29,6 +30,8 @@ export function BottomSheet({ open, onClose, title, children }: { open: boolean;
     if (prefersReducedMotion() || !panel.current) onCloseRef.current();
     else presets.sheetOut(G, panel.current, backdrop.current, () => onCloseRef.current());
   }, []);
+
+  useBackToClose(open, requestClose); // Android / browser back closes the sheet, not the app
 
   useLayoutEffect(() => {
     if (!open || !panel.current) return;

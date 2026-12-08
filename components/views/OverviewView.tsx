@@ -14,6 +14,7 @@ import { SpendTimeline } from "@/components/charts/SpendTimeline";
 import { Card, CategoryDot, MoneyText, cx } from "@/components/ui/primitives";
 import type { PaymentType } from "@/lib/payments";
 import { formatMoney } from "@/lib/money";
+import { categoryColorKey } from "@/lib/categories";
 
 /** Payment-type colours (category tokens, so they adapt to light/dark) and short legend labels. */
 const PAY_COLOR: Record<string, string> = {
@@ -100,7 +101,7 @@ export function OverviewView({
   return (
     <div ref={root} className="flex flex-col gap-3" data-view="overview">
       <SpendTimeline open={timeline} onClose={() => setTimeline(false)} model={model} today={today} />
-      <section data-reveal className="hero-glow rounded-[24px] p-5">
+      <section data-reveal className="hero-glow rounded-[28px] p-5">
         <div className="flex items-start justify-between gap-3">
           <p className="label">
             Spent · {period.label}
@@ -113,6 +114,14 @@ export function OverviewView({
           </button>
         </div>
         <HeroMoney p={o.totalP} className="money-hero mt-2 block text-t44 leading-[48px]" />
+        {/* Where it went, at a glance: one thin bar in the category pastels (tap a category below for detail). */}
+        {o.grossP > 0 && o.categories.length > 0 && (
+          <div className="mt-3 flex h-2 w-full gap-[3px]" aria-hidden="true">
+            {o.categories.slice(0, 8).map((c) => (
+              <span key={c.category} className="h-full rounded-full" style={{ flexGrow: Math.max(c.p, o.grossP * 0.015), background: categoryColorKey(c.category) ? `var(--cat-${categoryColorKey(c.category)})` : "var(--muted)" }} />
+            ))}
+          </div>
+        )}
         {rate && o.totalP > 0 && (
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-t14">
@@ -348,7 +357,7 @@ function Tile({ label, value, sub, tone = "default", wide, onClick, children }: 
       {children}
     </>
   );
-  const cls = cx("surface rounded-[22px] p-4 text-left", wide && "col-span-2");
+  const cls = cx("surface rounded-[24px] p-4 text-left", wide && "col-span-2");
   return onClick ? (
     <button type="button" onClick={onClick} className={cx(cls, "active:scale-[0.98] transition-transform")}>
       {body}

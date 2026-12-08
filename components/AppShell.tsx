@@ -144,6 +144,14 @@ function Shell() {
   }, []);
 
   const header = useRef<HTMLElement>(null);
+  // Large title at the top; once you scroll it settles into a compact frosted bar.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 8);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
   const bell = useRef<HTMLSpanElement>(null);
   const [push, setPush] = useState<PushConfig | null>(null);
   const [lastSeen, setLastSeen] = useState<string>("");
@@ -434,10 +442,10 @@ function Shell() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col">
       <Splash ready={state.status !== "loading"} />
-      <header ref={header} className="sticky top-0 z-20 border-b border-border bg-canvas px-4 pb-3" style={{ paddingTop: "calc(env(safe-area-inset-top) + 14px)" }}>
+      <header ref={header} data-scrolled={scrolled} className="glass sticky top-0 z-20 px-4 pb-3 transition-[background-color,border-color] duration-200" style={{ paddingTop: "calc(env(safe-area-inset-top) + 14px)" }}>
         <div className="flex items-center justify-between gap-2">
           <button type="button" aria-label={tab === "overview" ? "Refresh" : "Home"} className="min-w-0 text-left" onClick={() => (tab !== "overview" ? openModule("expenses") : window.scrollY > 2 ? window.scrollTo({ top: 0, behavior: "smooth" }) : void doRefresh())}>
-            <h1 className="font-display truncate text-t24 font-bold leading-tight tracking-[-0.035em]">{BRAND.name}</h1>
+            <h1 className={`big-title font-display truncate font-bold tracking-[-0.04em] ${scrolled ? "text-t20 leading-tight" : "text-t28 leading-[1.15]"}`}>{BRAND.name}</h1>
             <p className="truncate text-t12 text-muted">
               {/* Short status line (UX, 7 Dec): pull down anywhere to refresh, so no "tap to…" hints. */}
               {refreshing ? "Updating…" : ready ? `Updated ${timeFmt.format(new Date(ready.fetchedAt))}` : state.status === "error" ? "Not connected" : "Loading…"}
@@ -488,7 +496,7 @@ function Shell() {
                       if (p.id === "custom" && !range && today) setRange({ start: period.start < today ? period.start : addDays(today, -29), end: period.end < today ? period.end : today });
                       setPeriodId(p.id);
                     }}
-                    className={`min-h-[38px] shrink-0 rounded-full px-4 text-t13 font-semibold transition-colors active:scale-[0.97] ${on ? "bg-text text-canvas" : "bg-raised/70 text-muted"}`}
+                    className={`min-h-[38px] shrink-0 rounded-full px-4 text-t13 font-semibold transition-colors active:scale-[0.97] ${on ? "bg-text text-canvas shadow-[0_6px_16px_-8px_rgb(0_0_0/0.5)]" : "surface text-muted"}`}
                   >
                     {short}
                   </button>
@@ -516,7 +524,7 @@ function Shell() {
         )}
       </header>
 
-      <main className={`flex flex-1 flex-col gap-3 px-4 pt-4 ${ready?.mode === "app" ? "pb-28" : "pb-4"}`}>
+      <main className={`flex flex-1 flex-col gap-3 px-4 pt-3 ${ready?.mode === "app" ? "pb-44" : "pb-32"}`}>
         {offline && (
           <Banner tone="flag">
             <span className="block text-text">You&apos;re offline</span>
@@ -677,7 +685,7 @@ function Shell() {
           aria-label="Add expense"
           onClick={() => setExpense(null)}
           className="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-canvas shadow-lg shadow-black/30 active:scale-95"
-          style={{ bottom: "calc(env(safe-area-inset-bottom) + 72px)" }}
+          style={{ bottom: "calc(env(safe-area-inset-bottom) + 100px)" }}
         >
           <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
             <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
@@ -685,9 +693,10 @@ function Shell() {
         </button>
       )}
       {expense !== undefined && today && <ExpenseSheet today={today} txn={expense} prefill={expensePrefill} onClose={() => { setExpense(undefined); setExpensePrefill(undefined); }} onSaved={refresh} />}
-      <VoiceSheet open={sheet === "voice"} onClose={() => setSheet(null)} ctx={voiceCtx} onRun={runVoice} />
+      <VoiceSheet open={sheet === "voice"} onClose={() => setSheet(null)} ctx={voiceCtx} onRun={runVoice} name={menuName} />
 
-      <nav aria-label="Main" className="sticky bottom-0 z-20 grid grid-cols-5 border-t border-border/60 bg-canvas/80 backdrop-blur-xl backdrop-saturate-150" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+      {/* Floating glass dock (owner, 8 Dec: modernise): detached from the edges, mic raised in the middle. */}
+      <nav aria-label="Main" className="dock fixed inset-x-3 z-30 mx-auto grid max-w-md grid-cols-5 rounded-[30px] px-1" style={{ bottom: "calc(max(env(safe-area-inset-bottom) - 8px, 0px) + 10px)" }}>
         {MODULES.map((m, i) => {
           const active = moduleOf(tab) === m.id;
           const tabBtn = (
@@ -697,10 +706,12 @@ function Shell() {
               data-tab={m.id}
               aria-current={active ? "page" : undefined}
               onClick={() => openModule(m.id)}
-              className={`relative isolate flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-0.5 text-t11 font-semibold tracking-[-0.01em] transition-colors ${active ? "text-accent" : "text-muted"}`}
+              className={`relative isolate flex min-h-[62px] flex-col items-center justify-center gap-0.5 px-0.5 text-t11 font-semibold tracking-[-0.01em] transition-colors ${active ? "text-text" : "text-muted"}`}
             >
-              {active && <span data-tab-indicator data-flip-id="tab-indicator" aria-hidden="true" className="absolute inset-x-2 inset-y-1.5 -z-10 rounded-[16px] bg-accent/15" />}
-              <ModuleIcon id={m.id} />
+              {active && <span data-tab-indicator data-flip-id="tab-indicator" aria-hidden="true" className="absolute inset-x-1 inset-y-1.5 -z-10 rounded-[22px] bg-accent/15" />}
+              <span className={active ? "text-accent" : undefined}>
+                <ModuleIcon id={m.id} />
+              </span>
               {m.label}
             </button>
           );
@@ -711,14 +722,14 @@ function Shell() {
                 type="button"
                 aria-label="Say a command"
                 onClick={() => setSheet("voice")}
-                className="voice-fab absolute -top-6 grid h-[60px] w-[60px] place-items-center rounded-full text-[#0b0b10] shadow-[0_8px_24px_-6px_var(--accent)] ring-4 ring-canvas transition-transform active:scale-95"
+                className="voice-fab absolute -top-5 grid h-[58px] w-[58px] place-items-center rounded-full text-[#0b0b10] shadow-[0_8px_24px_-6px_var(--accent)] ring-[5px] ring-[color-mix(in_srgb,var(--canvas)_85%,transparent)] transition-transform active:scale-95"
               >
                 <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
                   <rect x="9" y="3" width="6" height="11.5" rx="3" fill="currentColor" />
                   <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
                 </svg>
               </button>
-              <span className="mt-[38px] text-t11 font-semibold text-muted">Say it</span>
+              <span className="mt-[40px] text-t11 font-semibold text-muted">Say it</span>
             </div>,
             tabBtn,
           ] : tabBtn;

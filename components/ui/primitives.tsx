@@ -31,7 +31,7 @@ export function MoneyText({ p, hero, signed, className }: { p: number; hero?: bo
 
 export function Card({ children, className, title, action, dashed, reveal }: { children: ReactNode; className?: string; title?: string; action?: ReactNode; dashed?: boolean; reveal?: boolean }) {
   return (
-    <section data-reveal-card={reveal || undefined} className={cx("rounded-[22px] p-4", dashed ? "border border-dashed border-border bg-card" : "surface", className)}>
+    <section data-reveal-card={reveal || undefined} className={cx("rounded-[24px] p-4", dashed ? "border border-dashed border-border bg-card" : "surface", className)}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
           {title && <h2 className="label">{title}</h2>}
@@ -189,7 +189,7 @@ export function DirectionAmount({ p, direction, className }: { p: number; direct
 
 export function SegmentedControl<T extends string>({ options, value, onChange, label }: { options: Array<{ value: T; label: string }>; value: T; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="grid rounded-full bg-raised/70 p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+    <div role="tablist" aria-label={label} className="surface grid rounded-full p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -197,7 +197,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
           role="tab"
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cx("min-h-[40px] rounded-full px-2 text-t13 font-semibold transition-all active:scale-[0.97]", value === o.value ? "bg-card text-text shadow-[0_1px_3px_rgb(0_0_0/0.25)]" : "text-muted")}
+          className={cx("min-h-[40px] rounded-full px-2 text-t13 font-semibold transition-all active:scale-[0.97]", value === o.value ? "bg-text text-canvas shadow-[0_6px_16px_-8px_rgb(0_0_0/0.5)]" : "text-muted")}
         >
           {o.label}
         </button>

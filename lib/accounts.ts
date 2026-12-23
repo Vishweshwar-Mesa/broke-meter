@@ -295,7 +295,7 @@ export type Ledger = { out: LedgerOut[]; in: LedgerIn[] };
  * note saying the other person paid directly ("for Radhika, she paid directly") or "user did not pay". Owner data, 23 Dec.
  */
 export function paidBySomeoneElse(payment: string, attribution = ""): boolean {
-  if (/\bnot (?:his|her|my) (?:own )?account\b/i.test(payment ?? "")) return true;
+  if (/\bnot (?:his|her|my) (?:own )?account\b|\bnot paid by (?:him|her|me)\b/i.test(payment ?? "")) return true;
   return /\bexcluded\b/i.test(attribution ?? "") && /\b(?:she|he|they) paid (?:it |for it )?directly\b|\bpaid directly by\b|\b(?:user|i|he|she|vishu) did(?: not|n't) pay\b/i.test(attribution ?? "");
 }
 

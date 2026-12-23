@@ -285,10 +285,19 @@ export function mergeSheetAccounts(state: AccountsState | null, sheet: Account[]
  * Events with the same stable reference (UPI ref, order id) in the same direction count once.
  */
 /** merchant = Transactions C, the row's name: a card settlement's target card is read from it only (never from notes). */
-export type LedgerOut = { row: number; date: ISODate | null; amountP: number; payment: string; merchant?: string; effTime?: string | null; alertTime?: string | null; text?: string; transfer?: boolean; foreign?: boolean; refs?: string[]; fx?: { cur: Cur; minor: number } };
+export type LedgerOut = { row: number; date: ISODate | null; amountP: number; payment: string; merchant?: string; notMine?: boolean; effTime?: string | null; alertTime?: string | null; text?: string; transfer?: boolean; foreign?: boolean; refs?: string[]; fx?: { cur: Cur; minor: number } };
 /** type = Income D; linked = the "matched recovery (Transactions row)" column is filled. */
 export type LedgerIn = { row: number; date: ISODate | null; amountP: number; account: string; effTime?: string | null; text?: string; refs?: string[]; type?: string; linked?: boolean; foreign?: boolean; fx?: { cur: Cur; minor: number } };
 export type Ledger = { out: LedgerOut[]; in: LedgerIn[] };
+
+/**
+ * Someone else paid, so none of my accounts moved: "paid by Meera (not his account)" in Paid with, or a not-mine
+ * note saying the other person paid directly ("for Radhika, she paid directly"). Owner data, 23 Dec.
+ */
+export function paidBySomeoneElse(payment: string, attribution = ""): boolean {
+  if (/\bnot (?:his|her|my) (?:own )?account\b/i.test(payment ?? "")) return true;
+  return /\bexcluded\b/i.test(attribution ?? "") && /\b(?:she|he|they) paid (?:it |for it )?directly\b|\bpaid directly by\b/i.test(attribution ?? "");
+}
 
 /** Effective time from "[time 21:39 transaction IST]" / "[time 21:39 order IST]" only (not alert metadata). */
 export function effectiveTime(notes: string): string | null {
@@ -478,6 +487,8 @@ export function runningBalances(accounts: Account[], ledger: Ledger, orderings: 
     if ("account" in src) leg(src.account, e, "out", src.account.kind === "credit" ? e.amountP : -e.amountP, "out", label);
     // A card settlement known only from the card side (statement credit): the card leg stands; the paying bank
     // is flagged, never guessed.
+    // Someone else's row (not mine) with no known account: never listed (owner, 17 Nov: not-mine rows are never shown).
+    else if (e.notMine && !card) continue;
     else if (relevant(e.date)) unplaced.push({ row: e.row, stream: "out", date: e.date, amountP: e.amountP, label, why: card && card !== "unknown" ? "source_unknown" : src.why });
     // Leg 2: a card bill payment also lowers the dues of the card it names.
     if (card === "unknown") {

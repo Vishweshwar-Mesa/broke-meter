@@ -341,3 +341,36 @@ describe("removeTyped keeps answers a same-name, same-date sheet balance still u
     expect(removeTyped(state, "t1", new Date(), [sheetTwin]).orderings).toHaveLength(1);
   });
 });
+
+describe("someone else paid: no balance moves and nothing is listed (owner data, 23 Dec)", () => {
+  const T = (row: number, v: unknown[]) => ({ row, v });
+  const notMine = "excluded - not mine";
+  const raw = {
+    fetchedAt: "2026-12-23T12:00:00Z",
+    writesEnabled: false,
+    transactions: [
+      T(441, ["2026-11-29", 90.26, "Uber (Non AC Saver)", "local travel - cabs", "paid by Meera (not his account)", "", "", "N", "", 0, 0, 0, "not applicable", "UBER", `${notMine}; ride paid by Meera`]),
+      T(700, ["2026-12-19", 325, "Swiggy (McDonald's)", "food & delivery", "Cash on delivery", "", "", "N", "", 0, 0, 0, "not applicable", "SWIGGY", `${notMine}; for Radhika Narayan, she paid directly`]),
+      T(591, ["2026-12-06", 224.37, "Swiggy", "excluded (brother's)", "payment not shown (brother's order)", "", "", "", "", "", "", "", "", "", notMine]),
+      T(599, ["2026-12-07", 513, "Amazon (for dad)", "personal care", "HSBC UPI", "", "", "N", "", 0, 0, 0, "not applicable", "", `${notMine}; for dad`]),
+      T(610, ["2026-12-10", 59.83, "Zepto", "quick commerce", "UPI (bank not shown)", "", "", "", "", "", "", "", "", "", ""]),
+    ],
+    income: { header: ["date", "amount (INR)", "from/source", "type", "account", "source email", "notes"], rows: [] },
+    splits: [],
+  } as unknown as RawSheet;
+  const m = parseSheet(raw, { userName: "Vishu" });
+  const cash: Account = { id: "cash", name: "Cash", kind: "cash", balanceP: P(200), asOf: "2026-11-20", source: "manual" };
+  const bank: Account = { ...hsbcBank, asOf: "2026-11-20" };
+  const r = runningBalances([bank, cash], m.ledger);
+  it("a ride paid from someone else's account and a cash order the other person paid are left out of the ledger", () => {
+    expect(m.ledger.out.map((e) => e.row).sort()).toEqual([591, 599, 610]);
+    expect(r.moves.get("cash")!.nowP).toBe(P(200));
+  });
+  it("not-mine money that left my bank still moves it (for dad, paid from HSBC)", () => {
+    expect(r.moves.get(bank.id)!.nowP).toBe(P(63879.94 - 513));
+  });
+  it("a not-mine row with no account is never listed; my own unknown-bank row still is", () => {
+    expect(r.unplaced.map((u) => u.row)).toEqual([610]);
+    expect(r.uncounted).toEqual({ count: 1, p: P(59.83) });
+  });
+});

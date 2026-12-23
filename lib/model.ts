@@ -3,7 +3,7 @@
  * ("Data quality"). Reading rules that only need one row (spec §6 rules 1–3, 6, 7, 9, 10, 14) are
  * applied here; cross-row rules live in rules.ts.
  */
-import { alertTime, effectiveTime, parseBalancesTab, refsIn, type Account, type Ledger } from "./accounts";
+import { alertTime, effectiveTime, paidBySomeoneElse, parseBalancesTab, refsIn, type Account, type Ledger } from "./accounts";
 import { BROTHERS, TRANSFERS, isKnownCategory, subcategoryOf } from "./categories";
 import { parseDateCell, type ISODate } from "./dates";
 import { TX, SP } from "./layout";
@@ -528,6 +528,8 @@ export function parseSheet(raw: RawSheet, opts: { userName?: string; fx?: FxTabl
       // Every Transactions row (someone else's share and transfers included: the money still left the account).
       out: parsedTxns
         .filter((t) => t.amountRaw || (t.amountP !== 0 && !Number.isNaN(t.amountP)))
+        // Paid by someone else: no account of mine moved (owner data, 23 Dec).
+        .filter((t) => !paidBySomeoneElse(t.payment, t.attribution))
         .map((t) => {
           const text = [t.merchant, t.rawMerchant && t.rawMerchant !== t.merchant ? t.rawMerchant : "", t.notes].filter(Boolean).join(" | ").slice(0, 700);
           return {
@@ -540,6 +542,7 @@ export function parseSheet(raw: RawSheet, opts: { userName?: string; fx?: FxTabl
             alertTime: alertTime(t.notes),
             text,
             transfer: t.excluded === "transfer" || /^transfers?$/.test(t.category),
+            ...(notMine.has(t.row) ? { notMine: true } : {}),
             foreign: !!t.amountRaw,
             ...(t.fx ? { fx: { cur: t.fx.cur, minor: t.fx.minor } } : {}),
             refs: refsIn(text),

@@ -292,11 +292,11 @@ export type Ledger = { out: LedgerOut[]; in: LedgerIn[] };
 
 /**
  * Someone else paid, so none of my accounts moved: "paid by Meera (not his account)" in Paid with, or a not-mine
- * note saying the other person paid directly ("for Radhika, she paid directly"). Owner data, 23 Dec.
+ * note saying the other person paid directly ("for Radhika, she paid directly") or "user did not pay". Owner data, 23 Dec.
  */
 export function paidBySomeoneElse(payment: string, attribution = ""): boolean {
   if (/\bnot (?:his|her|my) (?:own )?account\b/i.test(payment ?? "")) return true;
-  return /\bexcluded\b/i.test(attribution ?? "") && /\b(?:she|he|they) paid (?:it |for it )?directly\b|\bpaid directly by\b/i.test(attribution ?? "");
+  return /\bexcluded\b/i.test(attribution ?? "") && /\b(?:she|he|they) paid (?:it |for it )?directly\b|\bpaid directly by\b|\b(?:user|i|he|she|vishu) did(?: not|n't) pay\b/i.test(attribution ?? "");
 }
 
 /** Effective time from "[time 21:39 transaction IST]" / "[time 21:39 order IST]" only (not alert metadata). */

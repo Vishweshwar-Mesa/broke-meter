@@ -78,24 +78,105 @@ export function iOweSharesNotIncludedP(splits: SplitRow[], period?: { start: ISO
 /* ------------------------------------------------------------------ Linking */
 
 /**
- * Splits row → Transactions row. Primary: column H holds the Transactions sheet row number (ASSUMED
- * layout, see layout.ts) and that row is a split (H = "Y"). Fallback: a unique split transaction with
- * the same date whose merchant appears in the row's description. "i owe" rows are never linked.
+ * Splits row → Transactions row (read-only: the sheet's H is never rewritten here).
+ * H holds the Transactions sheet row, but rows can move: on 23 Dec deleted duplicates shifted every row
+ * below them and 52 Splits rows kept the old number (Instinct: "resolve the bill by date, merchant and
+ * amount"). So H is trusted only when that row is a split bill that fits the Splits row: same order id, or
+ * same date, or a day apart with a name match. Otherwise the bill is found by order id (8+ digit number in
+ * the description that appears in the bill), then by a unique split bill on the same date (then ±1 day)
+ * whose merchant name appears in the description; a share bigger than the bill never links. "i owe" rows
+ * are never linked.
  */
+const LINK_STOP = new Set(["swiggy", "zepto", "instamart", "order", "delivery", "dineout", "with", "from", "paid", "split", "bill", "transactions", "row", "the", "and", "for"]);
+const words = (x: string) => (x.toLowerCase().match(/[a-z][a-z']{3,}/g) ?? []).map((w) => w.replace(/'s$/, "")).filter((w) => !LINK_STOP.has(w));
+/** Order ids: 8+ digits, dashed numbers ("3924-881002-9258") or letter-and-digit codes ("PPIMRBLEF40110"); dashes ignored. */
+const longIds = (x: string) =>
+  (x.match(/\b(?:\d[\d-]{6,}\d|(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{10,})\b/g) ?? []).map((id) => id.replace(/-/g, "")).filter((id) => /\d{4}/.test(id) && id.length >= 8);
+const dayGap = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
+
 export function linkSplits(model: Model): Map<number, Txn> {
+  // Pass 1: order id, then a unique name match on the date (H kept only when it fits). Pass 2: amounts.
   const byRow = new Map(model.txns.map((t) => [t.row, t]));
+  const splitTxns = model.txns.filter((t) => t.isSplit);
+  const textOf = (t: Txn) => `${t.merchant} ${t.rawMerchant} ${t.notes}`.replace(/(\d)-(?=\d)/g, "$1");
   const links = new Map<number, Txn>();
+  type Deferred = { s: SplitRow; cands: Txn[]; fallback?: Txn };
+  const deferred: Deferred[] = [];
   for (const s of model.splits) {
     if (s.direction !== "owed_to_me") continue;
+    const desc = s.description.toLowerCase();
+    const ids = longIds(s.description);
+    // Most of the merchant's own words must appear ("Mulbagal Dosa Corner" is not "Corner House").
+    const nameHit = (t: Txn) => {
+      const w = [...new Set(words(t.merchant))];
+      return (w.length > 0 && w.filter((x) => desc.includes(x)).length * 2 > w.length) || (!!t.merchant && desc.includes(t.merchant.toLowerCase()));
+    };
+    const idHit = (t: Txn) => ids.some((id) => textOf(t).includes(id));
+    const fits = (t: Txn) => !(t.amountP > 0 && s.shareP > t.amountP);
     const direct = s.linkRow !== null ? byRow.get(s.linkRow) : undefined;
-    if (direct && direct.isSplit) {
-      links.set(s.row, direct);
+    const directUsable = !!direct && direct.isSplit && fits(direct);
+    if (!s.date) {
+      if (directUsable) links.set(s.row, direct!);
       continue;
     }
-    if (!s.date) continue;
-    const desc = s.description.toLowerCase();
-    const cands = model.txns.filter((t) => t.isSplit && t.date === s.date && t.merchant && desc.includes(t.merchant.toLowerCase()));
-    if (cands.length === 1) links.set(s.row, cands[0]);
+    // 1. An order id that appears in exactly one split bill.
+    const byId = ids.length ? splitTxns.filter((t) => idHit(t) && fits(t)) : [];
+    if (byId.length === 1) {
+      links.set(s.row, byId[0]!);
+      continue;
+    }
+    // 2. Split bills on the same date (else a day apart) whose name matches.
+    let cands: Txn[] = [];
+    for (const gap of [0, 1]) {
+      cands = splitTxns.filter((t) => t.date && dayGap(t.date, s.date!) <= gap && fits(t) && nameHit(t));
+      if (cands.length) break;
+    }
+    const directFits = directUsable && !!direct!.date && dayGap(direct!.date, s.date) <= 1 && (byId.length ? byId.includes(direct!) : nameHit(direct!));
+    if (cands.length === 1 && (!directFits || cands[0] === direct)) {
+      links.set(s.row, cands[0]!);
+      continue;
+    }
+    if (directFits && cands.length === 0) {
+      links.set(s.row, direct!);
+      continue;
+    }
+    // 3. Ambiguous: settled by amounts below. H stays the fallback only if it fits (or is on the same date).
+    const pool = byId.length > 1 ? byId : cands;
+    deferred.push({ s, cands: directFits && !pool.includes(direct!) ? [...pool, direct!] : pool, fallback: directFits || (directUsable && direct!.date === s.date) ? direct : undefined });
+  }
+  // Amount pass: a share equal to a bill's still-unclaimed recoverable amount (K) takes that bill; then the
+  // remaining shares of one description and date take the bill whose unclaimed K equals their sum.
+  const claimed = new Map<number, number>();
+  for (const s of model.splits) {
+    const t = links.get(s.row);
+    if (t) claimed.set(t.row, (claimed.get(t.row) ?? 0) + s.shareP);
+  }
+  const left = (t: Txn) => t.recoverableP - (claimed.get(t.row) ?? 0);
+  const take = (s: SplitRow, t: Txn) => {
+    links.set(s.row, t);
+    claimed.set(t.row, (claimed.get(t.row) ?? 0) + s.shareP);
+  };
+  const groups = new Map<string, Deferred[]>();
+  for (const d of deferred) {
+    const k = `${d.s.date}|${d.s.description.toLowerCase()}`;
+    groups.set(k, [...(groups.get(k) ?? []), d]);
+  }
+  for (const g of groups.values()) {
+    const rest: Deferred[] = [];
+    for (const d of g) {
+      const exact = d.cands.filter((t) => Math.abs(left(t) - d.s.shareP) <= 1);
+      if (exact.length === 1) take(d.s, exact[0]!);
+      else rest.push(d);
+    }
+    if (!rest.length) continue;
+    const sum = rest.reduce((a, d) => a + d.s.shareP, 0);
+    const pool = [...new Set(rest.flatMap((d) => d.cands))];
+    const whole = pool.filter((t) => Math.abs(left(t) - sum) <= rest.length);
+    if (whole.length === 1) {
+      for (const d of rest) take(d.s, whole[0]!);
+      continue;
+    }
+    for (const d of rest) if (d.fallback) take(d.s, d.fallback);
   }
   return links;
 }

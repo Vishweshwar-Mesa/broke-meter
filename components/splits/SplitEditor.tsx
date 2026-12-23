@@ -124,7 +124,7 @@ export function SplitEditor({ txn, existing = [], people, userName, today, onClo
       out.push({
         action: "add_split",
         rows: [],
-        payload: { date, description, direction, paidBy: userName, txnRow: txn?.row ?? first?.linkRow ?? null, people: adds.map((x) => ({ name: x.p.name, share: x.amt / 100 })) },
+        payload: { date, description, direction, paidBy: userName, txnRow: txn?.row ?? (first?.direction === "i_owe" ? first.linkRow : null) ?? null, people: adds.map((x) => ({ name: x.p.name, share: x.amt / 100 })) },
         label: `Add ${adds.map((x) => `${x.p.name} ${formatINR(x.amt)}`).join(", ")}`,
       });
     if (edits.length)

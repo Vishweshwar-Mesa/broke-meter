@@ -37,7 +37,8 @@ export function ExpenseSheet({ today, txn, onClose, onSaved, prefill }: { today:
   const [cur, setCur] = useState<Cur>(foreignStart?.cur ?? "INR");
   const [amount, setAmount] = useState(prefill?.amount ?? (txn ? (foreignStart ? String(foreignStart.minor / 100) : txn.amountRaw || String(txn.amountP / 100)) : ""));
   const [merchant, setMerchant] = useState(prefill?.merchant ?? txn?.merchant ?? "");
-  const [category, setCategory] = useState(prefill?.category && SPEND_CATEGORIES.includes(prefill.category as never) ? prefill.category : txn && SPEND_CATEGORIES.includes(txn.category as never) ? txn.category : prefill?.merchant ? autoCategory(prefill.merchant) : "food & delivery");
+  const [category, setCategory] = useState(prefill?.category && SPEND_CATEGORIES.includes(prefill.category as never) ? prefill.category : txn && SPEND_CATEGORIES.includes(txn.category as never) ? txn.category : autoCategory(prefill?.merchant ?? ""));
+  const [categoryTouched, setCategoryTouched] = useState(!!txn || !!prefill?.category);
   const initialType = prefill?.payType ?? (txn ? PAY_OPTIONS.find((o) => o.id === paymentType(txn.payment))?.value ?? "" : "UPI");
   const [payType, setPayType] = useState(initialType);
   const [payWho, setPayWho] = useState(() => (txn ? txn.payment.replace(/\b(upi|credit card|debit card|cash|net banking)\b/gi, "").replace(/\s+/g, " ").trim() : ""));
@@ -76,33 +77,60 @@ export function ExpenseSheet({ today, txn, onClose, onSaved, prefill }: { today:
         }}
         className="flex flex-col gap-3"
       >
-        <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1 text-t12 text-muted">
-            Amount
-            <span className="flex gap-1">
-              <select aria-label="Currency" value={cur} onChange={(e) => setCur(e.target.value as Cur)} className={`${field} w-[76px] shrink-0 px-2`}>
-                {CURRENCIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.code}
-                  </option>
-                ))}
-              </select>
-              <input inputMode="decimal" autoFocus={!txn} placeholder="250" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${field} money min-w-0`} />
-            </span>
-            {cur !== "INR" && <span className="text-t12">Converted to rupees at that day&apos;s rate.</span>}
-          </label>
-          <label className="flex flex-col gap-1 text-t12 text-muted">
-            Date
-            <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className={field} />
-          </label>
-        </div>
+        {/*
+          Amount first, full width and big (pilot feedback, 23 Dec: on Android the currency picker took the whole
+          half-width cell and the amount box shrank to nothing, so there was nowhere to type the amount).
+        */}
+        <label className="flex flex-col gap-1 text-t12 text-muted">
+          How much?
+          <span className="flex items-center gap-2 rounded-[16px] border border-border bg-raised p-1.5 focus-within:ring-2 focus-within:ring-accent">
+            <select aria-label="Currency" value={cur} onChange={(e) => setCur(e.target.value as Cur)} className="h-11 w-[84px] shrink-0 rounded-[12px] bg-card px-2 text-t15 font-semibold text-text outline-none">
+              {CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="Amount"
+              inputMode="decimal"
+              enterKeyHint="next"
+              autoFocus={!txn}
+              placeholder="0"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="money-hero h-12 min-w-[6ch] flex-1 bg-transparent px-1 text-t28 text-text outline-none placeholder:text-muted/50"
+            />
+          </span>
+          {cur !== "INR" && <span className="text-t12">Converted to rupees at that day&apos;s rate.</span>}
+        </label>
         <label className="flex flex-col gap-1 text-t12 text-muted">
           Where
-          <input placeholder="e.g. Swiggy, Uber, Zepto" maxLength={120} value={merchant} onChange={(e) => setMerchant(e.target.value)} className={field} />
+          <input
+            placeholder="e.g. Swiggy, Uber, Zepto"
+            maxLength={120}
+            value={merchant}
+            onChange={(e) => {
+              setMerchant(e.target.value);
+              // Less typing: the category follows the shop name until you pick one yourself.
+              if (!categoryTouched) {
+                const c = autoCategory(e.target.value);
+                if (c !== "other" && SPEND_CATEGORIES.includes(c as never)) setCategory(c);
+              }
+            }}
+            className={field}
+          />
         </label>
         <label className="flex flex-col gap-1 text-t12 text-muted">
           Category
-          <select value={category} onChange={(e) => setCategory(e.target.value)} className={field}>
+          <select
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              setCategoryTouched(true);
+            }}
+            className={field}
+          >
             {SPEND_CATEGORIES.map((c) => (
               <option key={c} value={c}>
                 {categoryLabel(c)}
@@ -111,6 +139,16 @@ export function ExpenseSheet({ today, txn, onClose, onSaved, prefill }: { today:
           </select>
         </label>
         <div className="grid grid-cols-2 gap-3">
+          <label className="flex flex-col gap-1 text-t12 text-muted">
+            Date
+            <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className={field} />
+          </label>
+          <label className="flex flex-col gap-1 text-t12 text-muted">
+            Time (optional)
+            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={field} />
+          </label>
+        </div>
+        <div className="grid grid-cols-1 gap-3">
           <label className="flex flex-col gap-1 text-t12 text-muted">
             Paid with
             <select value={payType} onChange={(e) => setPayType(e.target.value)} className={field}>
@@ -121,10 +159,6 @@ export function ExpenseSheet({ today, txn, onClose, onSaved, prefill }: { today:
               ))}
               <option value="">Not sure</option>
             </select>
-          </label>
-          <label className="flex flex-col gap-1 text-t12 text-muted">
-            Time (optional)
-            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={field} />
           </label>
         </div>
         {payType && payType !== "Cash" && (
@@ -159,6 +193,7 @@ export function ExpenseSheet({ today, txn, onClose, onSaved, prefill }: { today:
           </p>
         </fieldset>
         {error && <p role="alert" className="text-t13 text-bad">{error}</p>}
+        {!txn && (!amount.trim() || !merchant.trim()) && <p className="text-center text-t12 text-muted">{!amount.trim() ? "Enter the amount at the top to add it" : "Add where you paid"}</p>}
         <button type="submit" disabled={busy || !amount.trim() || !merchant.trim()} className="h-12 rounded-[12px] bg-accent text-t15 font-semibold text-canvas active:scale-[0.98] disabled:opacity-50">
           {busy ? "Saving…" : txn ? "Save" : "Add expense"}
         </button>

@@ -171,8 +171,9 @@ export const presets = {
 
   /** Bottom sheet slide-up with fading backdrop. */
   sheetIn(gsap: G, panel: Element, backdrop: Element | null) {
-    gsap.from(panel, { yPercent: 100, duration: DUR.base + 0.05, ease: EASE.expo });
-    if (backdrop) gsap.from(backdrop, { opacity: 0, duration: DUR.base, ease: EASE.out });
+    // fromTo, not from: run twice (React dev, a remount) and from() would keep the half-way state as the end.
+    gsap.fromTo(panel, { yPercent: 100 }, { yPercent: 0, duration: DUR.base + 0.05, ease: EASE.expo });
+    if (backdrop) gsap.fromTo(backdrop, { opacity: 0 }, { opacity: 1, duration: DUR.base, ease: EASE.out });
   },
   sheetOut(gsap: G, panel: Element, backdrop: Element | null, done: () => void) {
     if (backdrop) gsap.to(backdrop, { opacity: 0, duration: DUR.fast * 1.5 });
